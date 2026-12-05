@@ -1,5 +1,5 @@
 # Student Monthly Spending RL
-## Let model train to manage your monthly budget with your life environment.
+## Train model to manage your monthly budget with your life environment with reinforcement learning.
 A configurable Reinforcement Learning (`MaskablePPO` + Behavior Cloning warm-start) framework, FastAPI backend, and interactive web studio for modeling 30-day student monthly spending, meal and pantry management, academic schedules, biometric/psychological dynamics, and spatial commuting trade-offs.
 
 ---
