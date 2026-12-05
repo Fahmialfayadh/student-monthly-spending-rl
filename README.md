@@ -1,6 +1,8 @@
 # Student Monthly Spending RL
+
 ## Train model to manage your monthly budget with your life environment.
-A configurable Reinforcement Learning (`MaskablePPO` + Behavior Cloning warm-start) framework, FastAPI backend, and interactive web studio for modeling 30-day student monthly spending, meal and pantry management, academic schedules, biometric/psychological dynamics, and spatial commuting trade-offs.
+
+A 30-day simulation of student monthly spending — budget, meals, pantry, class schedule, energy, mood, stress, cafe cravings, and commuting costs. Configure it with your real numbers and locations, then step through the month day by day and see the consequences, or let a trained AI agent play it and compare its choices against yours.
 
 ---
 
@@ -63,8 +65,8 @@ Inspect step-by-step decisions on the spatial map using either manual masked con
 2. **Stage 1 — Behavior Cloning Warm-Start (`src/agents/pretrain.py`)**:
    - Collects demonstrations using a graph-agnostic heuristic policy (`default_balanced_expert_policy`), warms up `VecNormalize` observation/return statistics, and optimizes masked Actor Cross-Entropy + entropy bonus alongside Critic MSE loss.
 3. **Stage 2 — MaskablePPO Fine-Tuning (`src/agents/trainer.py`)**:
-   - Uses survival-gated learning rate scheduling: learning rate remains constant while the agent learns to achieve 100% 30-day survival, then anneals smoothly toward 10% of the base learning rate during budget/wellbeing optimization.
-   - Evaluates deterministically at regular intervals (`PeriodicEvalCallback`), persists `best_model.zip` / `final_model.zip` with matching `VecNormalize` statistics and `env_config_snapshot.yaml`, and exports `eval_history.csv`, `final_eval_summary.json`, and `best_episode_trace.csv`.
+   - Uses survival-gated learning rate scheduling: constant while the agent learns to achieve 100% 30-day survival, then annealed smoothly toward 10% of the base learning rate during budget/wellbeing optimization.
+   - Deterministic periodic evaluation (`PeriodicEvalCallback`), persists `best_model.zip` / `final_model.zip` with matching `VecNormalize` statistics and `env_config_snapshot.yaml`, and exports `eval_history.csv`, `final_eval_summary.json`, and `best_episode_trace.csv`.
 
 ---
 
@@ -79,8 +81,8 @@ Inspect step-by-step decisions on the spatial map using either manual masked con
 │   │   └── surabaya_its.yaml       # Multi-hub 4-location spatial transit template
 │   └── custom/                     # Local user-saved configs (git-ignored)
 ├── docs/
-│   ├── studentlife_architecture.svg # System architecture diagram
-│   └── demo/                        # Application screenshots
+│   ├── studentlife_architecture.svg
+│   └── demo/                       # Application screenshots
 ├── frontend/                       # Zero-build ES-module web studio
 │   ├── index.html
 │   ├── css/
@@ -115,7 +117,7 @@ uv pip install -e ".[dev]"
 uvicorn src.api.app:app --reload --port 8000
 ```
 
-Open `http://localhost:8000` in your browser to configure monthly budget/habits/pantry, edit the spatial graph, run training jobs with live logs, and replay trained agents.
+Open `http://localhost:8000` to configure monthly budget/habits/pantry, edit the spatial graph, run training jobs with live logs, and replay trained agents.
 
 ### 3. Notebook & Programmatic Training
 
@@ -171,3 +173,5 @@ pytest -v tests/test_framework.py
 ## Privacy & Local Configuration
 
 User-created configurations (`configs/custom/*.yaml`), trained model weights (`*.zip`, `*.pkl`), and experiment artifacts (`runs/`) are excluded via `.gitignore` by default so personal budgets and local runs remain private. Tracked YAML files in `configs/presets/` and `env_config.yaml` contain illustrative template values intended to be customized.
+
+---
