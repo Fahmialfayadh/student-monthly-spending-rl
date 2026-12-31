@@ -2534,3 +2534,124 @@ details.section-disclosure[open] > summary::after {
   font-weight: 800;
   color: var(--ink-primary);
 }
+
+/* === Analog + Digital Clock & Animated Sky Atmosphere === */
+.sim-clock-widget {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sim-analog-clock {
+  flex-shrink: 0;
+}
+
+.sim-clock-readout {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.sim-clock-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.sim-digital-time {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ink-primary);
+  letter-spacing: -0.01em;
+}
+
+.sim-slot-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
+.sim-clock-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sim-day-badge,
+.sim-step-badge {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: var(--radius-xs);
+  background: var(--bg-elevated);
+  color: var(--ink-primary);
+}
+
+.sim-sky-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.sim-graph-stage .graph-svg {
+  position: relative;
+  z-index: 2;
+}
+
+.sim-sky-sun,
+.sim-sky-night {
+  transition: opacity 400ms ease, transform 500ms ease;
+}
+
+.sim-graph-stage[data-time-slot="malam"] .sim-sky-sun {
+  opacity: 0;
+  transform: translateY(40px);
+}
+
+.sim-graph-stage:not([data-time-slot="malam"]) .sim-sky-night {
+  opacity: 0;
+}
+
+.sim-graph-stage[data-time-slot="pagi_awal"] .sim-sky-sun {
+  transform: translate(-180px, 38px);
+}
+
+.sim-graph-stage[data-time-slot="sesi_3"] .sim-sky-sun {
+  transform: translate(60px, 52px);
+}
+
+.sim-graph-stage[data-time-slot="malam"] .sim-sky-clouds {
+  opacity: 0.16;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sim-cloud.c1 {
+    animation: sim-cloud-drift 28s linear infinite;
+  }
+  .sim-cloud.c2 {
+    animation: sim-cloud-drift 38s linear infinite reverse;
+  }
+  .sim-star {
+    animation: sim-star-twinkle 3.2s ease-in-out infinite alternate;
+  }
+  .sim-star.s2 { animation-delay: 0.6s; }
+  .sim-star.s3 { animation-delay: 1.2s; }
+  .sim-star.s4 { animation-delay: 1.8s; }
+  .sim-star.s5 { animation-delay: 2.4s; }
+}
+
+@keyframes sim-cloud-drift {
+  0% { transform: translateX(-30px); }
+  50% { transform: translateX(45px); }
+  100% { transform: translateX(-30px); }
+}
+
+@keyframes sim-star-twinkle {
+  from { opacity: 0.25; }
+  to { opacity: 0.95; }
+}

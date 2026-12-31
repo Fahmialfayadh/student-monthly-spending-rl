@@ -43,6 +43,12 @@ export function initSimulationPage(root) {
   const execStatePill = root.querySelector('#sim-exec-state-pill');
   const commandBar = root.querySelector('.sim-command-bar');
   const hudText = root.querySelector('#sim-hud-text');
+  const digitalTimeEl = root.querySelector('#sim-digital-time');
+  const slotLabelEl = root.querySelector('#sim-slot-label');
+  const dayBadgeEl = root.querySelector('#sim-day-badge');
+  const stepBadgeEl = root.querySelector('#sim-step-badge');
+  const clockHourHand = root.querySelector('#sim-clock-hour');
+  const clockMinHand = root.querySelector('#sim-clock-min');
   const hudReward = root.querySelector('#sim-hud-reward');
   const progressBar = root.querySelector('#sim-progress-bar');
   const progressFill = root.querySelector('#sim-progress-fill');
@@ -614,7 +620,22 @@ export function initSimulationPage(root) {
     const totalSteps = Number(gs.total_steps ?? 150) || 150;
     const currentStep = Number(gs.current_step ?? 0) || 0;
     const stepPct = Math.round(Math.min(100, Math.max(0, (currentStep / totalSteps) * 100)));
-    if (hudText) hudText.textContent = `Hari ${gs.current_day ?? 1}/30 · ${humanSlotName(gs.time_slot_name)}${gs.time_slot_hours ? ` ${gs.time_slot_hours}` : ''} · Step ${currentStep}/${totalSteps}`;
+    const slotText = humanSlotName(gs.time_slot_name);
+    const hoursText = gs.time_slot_hours || '';
+    if (hudText) hudText.textContent = `Hari ${gs.current_day ?? 1}/30 · ${slotText}${hoursText ? ` ${hoursText}` : ''} · Step ${currentStep}/${totalSteps}`;
+    if (digitalTimeEl) digitalTimeEl.textContent = hoursText || slotText;
+    if (slotLabelEl) slotLabelEl.textContent = slotText;
+    if (dayBadgeEl) dayBadgeEl.textContent = `Hari ${gs.current_day ?? 1}/30`;
+    if (stepBadgeEl) stepBadgeEl.textContent = `Step ${currentStep}/${totalSteps}`;
+    if (clockHourHand && clockMinHand) {
+      const m = String(hoursText).match(/(\d{1,2}):(\d{2})/);
+      const h = m ? Number(m[1]) : (gs.time_slot_name === 'malam' ? 20 : gs.time_slot_name === 'sesi_3' ? 16 : gs.time_slot_name === 'sesi_2' ? 13 : gs.time_slot_name === 'sesi_1' ? 10 : 7);
+      const min = m ? Number(m[2]) : 0;
+      const hourDeg = ((h % 12) + min / 60) * 30;
+      const minDeg = min * 6;
+      clockHourHand.setAttribute('transform', `rotate(${hourDeg.toFixed(1)} 19 19)`);
+      clockMinHand.setAttribute('transform', `rotate(${minDeg.toFixed(1)} 19 19)`);
+    }
     if (progressFill) progressFill.style.width = `${stepPct}%`;
     if (progressBar) progressBar.setAttribute('aria-valuenow', String(stepPct));
     const cumulativeReward = appState.simLogs.reduce((sum, row) => sum + Number(row.reward || 0), 0);

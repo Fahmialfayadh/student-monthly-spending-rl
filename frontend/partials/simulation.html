@@ -32,10 +32,29 @@
       </div>
 
       <div class="sim-clock-cluster">
-        <div class="sim-clock-row">
-          <span id="sim-hud-text" class="sim-hud-text num">Hari 1/30 · Pagi Hari · Step 0/150</span>
-          <span id="sim-weather-pill" class="sim-env-pill">Cerah</span>
-          <span id="sim-class-pill" class="sim-env-pill">Kosong</span>
+        <div class="sim-clock-widget">
+          <svg id="sim-analog-clock" class="sim-analog-clock" width="38" height="38" viewBox="0 0 38 38" aria-hidden="true">
+            <circle cx="19" cy="19" r="17" fill="var(--bg-subtle)" stroke="var(--border-strong)" stroke-width="2"/>
+            <circle cx="19" cy="4.5" r="1" fill="var(--ink-muted)"/>
+            <circle cx="33.5" cy="19" r="1" fill="var(--ink-muted)"/>
+            <circle cx="19" cy="33.5" r="1" fill="var(--ink-muted)"/>
+            <circle cx="4.5" cy="19" r="1" fill="var(--ink-muted)"/>
+            <line id="sim-clock-hour" x1="19" y1="19" x2="19" y2="10" stroke="var(--ink-primary)" stroke-width="2.4" stroke-linecap="round"/>
+            <line id="sim-clock-min" x1="19" y1="19" x2="19" y2="7" stroke="var(--graph-route-fast)" stroke-width="1.6" stroke-linecap="round"/>
+            <circle cx="19" cy="19" r="2.2" fill="var(--ink-primary)"/>
+          </svg>
+          <div class="sim-clock-readout">
+            <div class="sim-clock-top">
+              <strong id="sim-digital-time" class="sim-digital-time num">06:00–09:30</strong>
+              <span id="sim-slot-label" class="sim-slot-label">Pagi Hari</span>
+              <span id="sim-weather-pill" class="sim-env-pill">Cerah</span>
+              <span id="sim-class-pill" class="sim-env-pill">Kosong</span>
+            </div>
+            <div class="sim-clock-meta">
+              <span id="sim-day-badge" class="sim-day-badge num">Hari 1/30</span>
+              <span id="sim-step-badge" class="sim-step-badge num">Step 0/150</span>
+            </div>
+          </div>
         </div>
         <div id="sim-progress-bar" class="progress-track sim-progress-track" role="progressbar" aria-label="Progres episode 30 hari"
              aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -68,6 +87,33 @@
       <div class="sim-stage-col">
         <div class="sim-world-viewport">
           <div id="sim-graph-stage" class="graph-stage sim-graph-stage" data-time-slot="siang" data-raining="false">
+            <svg id="sim-sky-layer" class="sim-sky-layer" viewBox="0 0 820 440" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <!-- Daytime / Morning / Evening Sun -->
+              <g class="sim-sky-sun">
+                <circle cx="680" cy="72" r="28" fill="oklch(0.86 0.14 85)" opacity="0.35"/>
+                <circle cx="680" cy="72" r="18" fill="oklch(0.84 0.16 82)"/>
+              </g>
+              <!-- Night Moon & Stars -->
+              <g class="sim-sky-night">
+                <path d="M690 48a20 20 0 1 0 18 28 16 16 0 1 1-18-28z" fill="oklch(0.90 0.06 85)"/>
+                <circle class="sim-star s1" cx="120" cy="48" r="2" fill="oklch(0.92 0.04 90)"/>
+                <circle class="sim-star s2" cx="240" cy="34" r="1.6" fill="oklch(0.92 0.04 90)"/>
+                <circle class="sim-star s3" cx="380" cy="58" r="2.2" fill="oklch(0.92 0.04 90)"/>
+                <circle class="sim-star s4" cx="520" cy="40" r="1.8" fill="oklch(0.92 0.04 90)"/>
+                <circle class="sim-star s5" cx="760" cy="62" r="1.6" fill="oklch(0.92 0.04 90)"/>
+              </g>
+              <!-- Drifting Flat Clouds -->
+              <g class="sim-sky-clouds" fill="oklch(1 0 0)" opacity="0.55">
+                <g class="sim-cloud c1">
+                  <rect x="90" y="54" width="68" height="18" rx="9"/>
+                  <circle cx="114" cy="54" r="12"/><circle cx="136" cy="52" r="14"/>
+                </g>
+                <g class="sim-cloud c2">
+                  <rect x="420" y="38" width="84" height="20" rx="10"/>
+                  <circle cx="448" cy="38" r="14"/><circle cx="476" cy="36" r="16"/>
+                </g>
+              </g>
+            </svg>
             <svg id="sim-graph-svg" class="graph-svg" viewBox="0 0 820 440"></svg>
             <svg id="sim-rain-overlay" class="sim-rain-overlay" viewBox="0 0 820 440" preserveAspectRatio="none" aria-hidden="true" hidden>
               <g class="sim-rain-streaks" stroke="var(--stage-rain)" stroke-width="1.5" stroke-linecap="round" opacity="0.5">
