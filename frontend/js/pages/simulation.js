@@ -5,6 +5,8 @@ import { escapeHtml, formatIdr, formatRunDisplayLabel } from '../utils.js';
 
 export function initSimulationPage(root) {
   const svg = root.querySelector('#sim-graph-svg');
+  const graphStageEl = root.querySelector('#sim-graph-stage');
+  const rainOverlayEl = root.querySelector('#sim-rain-overlay');
   const scaleLine = root.querySelector('#sim-scale-line');
   const scaleLabel = root.querySelector('#sim-scale-label');
   const subtitle = root.querySelector('#sim-step-subtitle');
@@ -15,6 +17,18 @@ export function initSimulationPage(root) {
   const balanceVal = root.querySelector('#sim-balance-val');
   const attendVal = root.querySelector('#sim-attend-val');
   const pantryVal = root.querySelector('#sim-pantry-val');
+  const agentPickerBtn = root.querySelector('#btn-sim-agent-picker');
+  const agentPopover = root.querySelector('#sim-agent-popover');
+  const agentNameEl = root.querySelector('#sim-agent-name');
+  const agentCkptEl = root.querySelector('#sim-agent-ckpt');
+  const weatherPill = root.querySelector('#sim-weather-pill');
+  const classPill = root.querySelector('#sim-class-pill');
+  const logToggleBtn = root.querySelector('#btn-sim-log-toggle');
+  const logCloseBtn = root.querySelector('#btn-sim-log-close');
+  const logDrawer = root.querySelector('#sim-log-drawer');
+  const setupCloseBtn = root.querySelector('#btn-sim-setup-close');
+  const quickResetBtn = root.querySelector('#btn-sim-quick-reset');
+  const resultResetBtn = root.querySelector('#btn-sim-result-reset');
   const metersEl = root.querySelector('#sim-meters');
   const actionFormEl = root.querySelector('#sim-action-form');
   const logTbody = root.querySelector('#sim-log-tbody');
@@ -22,14 +36,18 @@ export function initSimulationPage(root) {
   const runSel = root.querySelector('#sim-run-select');
   const ckptSel = root.querySelector('#sim-ckpt-select');
   const stepBtn = root.querySelector('#btn-sim-step');
-  const autoStepBtn = root.querySelector('#btn-sim-autostep');
+  const nextStepBtn = root.querySelector('#btn-sim-next-step');
   const playBtn = root.querySelector('#btn-sim-play');
+  const returnModelBtn = root.querySelector('#btn-sim-return-model');
+  const modePill = root.querySelector('#sim-mode-pill');
+  const execStatePill = root.querySelector('#sim-exec-state-pill');
+  const commandBar = root.querySelector('.sim-command-bar');
   const hudText = root.querySelector('#sim-hud-text');
   const hudReward = root.querySelector('#sim-hud-reward');
   const progressBar = root.querySelector('#sim-progress-bar');
   const progressFill = root.querySelector('#sim-progress-fill');
   const rewardSparkLine = root.querySelector('#sim-reward-line');
-  const latestEventEl = root.querySelector('#sim-latest-event');
+  const eventFeedEl = root.querySelector('#sim-event-feed');
   const resultCard = root.querySelector('#sim-result-card');
   const resultReason = root.querySelector('#sim-result-reason');
   const resultMetrics = root.querySelector('#sim-result-metrics');
@@ -44,8 +62,11 @@ export function initSimulationPage(root) {
   let playRunning = false;
   let playTimeout = null;
   let isStepping = false;
+  let manualMode = false;
+  let hasErrorState = false;
   let lastConfigRef = null;
   let lastNodeId = null;
+  let lastSpendingSnapshot = null;
   let debugHeuristic = false;
   let playSpeedFactor = 1;
   let compatibleRunsCount = 0;
@@ -68,6 +89,31 @@ export function initSimulationPage(root) {
     sesi_3: 'Sesi 3',
     malam: 'Malam',
   };
+
+  const MEAL_LABELS = {
+    skip: 'Tidak Makan',
+    cook_fresh: 'Masak Segar',
+    meal_prep: 'Meal Prep',
+    reheat_or_eat_bekal: 'Makan Bekal / Reheat',
+    budget_external_meal: 'Makan Luar Hemat',
+    varied_external_meal: 'Makan Luar Variasi',
+  };
+
+  const ROUTE_LABELS = {
+    stay: 'Di Tempat',
+    fastest: 'Rute Tercepat',
+    cheapest: 'Rute Termurah',
+    walk: 'Jalan Kaki',
+    public_transit: 'Transport Umum',
+    transit_hub_ride: 'Transit / Ojek',
+    goride: 'GoRide',
+  };
+
+  function humanRouteName(route) {
+    if (!route) return 'Di Tempat';
+    if (ROUTE_LABELS[route]) return ROUTE_LABELS[route];
+    return String(route).replaceAll('_', ' ').replace(/\b\p{L}/gu, (c) => c.toUpperCase());
+  }
 
   function humanSlotName(name) {
     if (!name) return '-';
@@ -142,9 +188,67 @@ export function initSimulationPage(root) {
     refreshDockAvailability();
   }
 
+  function getInventoryIconSvg(key, label = '') {
+    const k = `${key} ${label}`.toLowerCase();
+    let paths = '<rect x="3.5" y="5" width="11" height="10" rx="2"/><path d="M3.5 8.5h11"/>';
+    if (k.includes('meal_prep')) {
+      paths = '<rect x="2.5" y="6" width="13" height="9" rx="2"/><path d="M5 6V4.5h8V6M6 10.5h6"/>';
+    } else if (k.includes('packed_lunch') || k.includes('bekal')) {
+      paths = '<rect x="3" y="6.5" width="12" height="8.5" rx="2"/><path d="M6.5 6.5V5a2.5 2.5 0 0 1 5 0v1.5"/>';
+    } else if (k.includes('rice') || k.includes('beras') || k.includes('nasi')) {
+      paths = '<path d="M3 10.5h12c-.5 3-2.8 4.5-6 4.5s-5.5-1.5-6-4.5z"/><path d="M5.5 10.5c.8-2.2 2.2-3 3.5-3s2.7.8 3.5 3"/>';
+    } else if (k.includes('egg') || k.includes('telur')) {
+      paths = '<path d="M9 3.2c2.6 0 4.5 3.6 4.5 6.8a4.5 4.5 0 1 1-9 0c0-3.2 1.9-6.8 4.5-6.8z"/>';
+    } else if (k.includes('noodle') || k.includes('mie')) {
+      paths = '<path d="M3 10.5h12c-.5 3-2.8 4.5-6 4.5s-5.5-1.5-6-4.5z"/><path d="M5.5 5v5.5M8.5 4.5v6M11.5 5v5.5"/>';
+    } else if (k.includes('veg') || k.includes('sayur')) {
+      paths = '<path d="M4.5 13.5C4.5 8 8 4.5 13.5 4.5c0 5.5-3.5 9-9 9z"/><path d="M4.5 13.5L11 7"/>';
+    } else if (k.includes('coffee') || k.includes('kopi')) {
+      paths = '<path d="M4 7.5h8v4.5a3.5 3.5 0 0 1-3.5 3.5h-1A3.5 3.5 0 0 1 4 12z"/><path d="M12 8.5h1.5a1.5 1.5 0 0 1 0 3H12M6.5 3.5v2M9.5 3.5v2"/>';
+    }
+    return `<svg class="inv-icon" width="20" height="20" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+  }
+
+  function getActivityIconSvg(label = '') {
+    const k = String(label).toLowerCase();
+    let paths = '<circle cx="9" cy="9" r="5.5"/><path d="M9 6.5v2.8l2 1.2"/>';
+    if (k.includes('kelas') || k.includes('kuliah') || k.includes('class')) {
+      paths = '<path d="M2.5 14.5c2.2-1 4.3-1 6.5 0 2.2-1 4.3-1 6.5 0V4.5c-2.2-1-4.3-1-6.5 0-2.2-1-4.3-1-6.5 0z"/><path d="M9 4.5v10"/>';
+    } else if (k.includes('istirahat') || k.includes('tidur') || k.includes('rest') || k.includes('sleep')) {
+      paths = '<path d="M3 12.5h12M3 9v5.5M15 10.5v4"/><path d="M5 9.5a2 2 0 0 1 2-2h2.5v2"/>';
+    } else if (k.includes('belanja') || k.includes('grocery') || k.includes('beli')) {
+      paths = '<path d="M4 6.5h10l-1 8H5z"/><path d="M6.8 6.5V5a2.2 2.2 0 0 1 4.4 0v1.5"/>';
+    } else if (k.includes('kafe') || k.includes('hiburan') || k.includes('leisure') || k.includes('santai')) {
+      paths = '<path d="M3.5 7.5h8.5v4a3.5 3.5 0 0 1-3.5 3.5H7A3.5 3.5 0 0 1 3.5 11.5z"/><path d="M12 8.5h1.5a1.6 1.6 0 0 1 0 3.2H12"/>';
+    } else if (k.includes('belajar') || k.includes('tugas') || k.includes('study')) {
+      paths = '<rect x="4" y="3.5" width="10" height="11" rx="1.5"/><path d="M6.5 7h5M6.5 9.5h5M6.5 12h3"/>';
+    } else if (k.includes('masak') || k.includes('cook') || k.includes('meal prep')) {
+      paths = '<path d="M3 9.5h12v2.5a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z"/><path d="M6.5 5v2M9 4.5v2.5M11.5 5v2"/>';
+    } else if (k.includes('makan') || k.includes('eat')) {
+      paths = '<circle cx="9" cy="9.5" r="5"/><circle cx="9" cy="9.5" r="2.5"/>';
+    } else if (k.includes('pergi') || k.includes('travel') || k.includes('pindah')) {
+      paths = '<path d="M3.5 9h11M10.5 5l4 4-4 4"/>';
+    }
+    return `<svg class="action-card-icon" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+  }
+
   function updateModelPickerState() {
     runSel.disabled = debugHeuristic;
     ckptSel.disabled = debugHeuristic;
+    if (agentNameEl && agentCkptEl) {
+      if (debugHeuristic) {
+        agentNameEl.textContent = 'Debug Heuristik BC';
+        agentCkptEl.textContent = 'debug';
+      } else if (compatibleRunsCount > 0 && runSel.value) {
+        const selectedOpt = runSel.options[runSel.selectedIndex];
+        agentNameEl.textContent = selectedOpt?.textContent || runSel.value;
+        agentCkptEl.textContent = ckptSel.value;
+      } else {
+        agentNameEl.textContent = 'Tidak Ada Model Kompatibel';
+        agentCkptEl.textContent = '—';
+      }
+    }
+    agentPickerBtn?.classList.toggle('is-empty', !debugHeuristic && compatibleRunsCount === 0);
     if (!modelHint) return;
     modelHint.textContent = debugHeuristic
       ? 'Debug heuristik BC aktif'
@@ -154,11 +258,14 @@ export function initSimulationPage(root) {
   }
 
   function showStageError(message) {
+    hasErrorState = true;
     if (stageErrorText) stageErrorText.textContent = message;
     if (stageError) stageError.hidden = false;
+    syncExecutionStateUI();
   }
 
   function hideStageError() {
+    hasErrorState = false;
     if (stageError) stageError.hidden = true;
   }
 
@@ -166,16 +273,58 @@ export function initSimulationPage(root) {
     rebuildSession().catch((err) => showStageError(err.message));
   });
 
+  function syncExecutionStateUI() {
+    const mode = manualMode ? 'manual' : (debugHeuristic ? 'debug' : 'model');
+    if (modePill) {
+      modePill.dataset.mode = mode;
+      modePill.textContent = manualMode ? 'Mode: Manual' : (debugHeuristic ? 'Mode: Debug BC' : 'Mode: Model');
+    }
+    if (commandBar) commandBar.dataset.mode = mode;
+
+    const currentStep = Number(appState.simSession?.graph_state?.current_step ?? 0);
+    let execState = 'ready';
+    let execLabel = 'Siap';
+    if (hasErrorState) {
+      execState = 'error';
+      execLabel = 'Error';
+    } else if (episodeDone) {
+      execState = 'completed';
+      execLabel = 'Selesai';
+    } else if (playRunning) {
+      execState = 'running';
+      execLabel = 'Berjalan';
+    } else if (currentStep > 0) {
+      execState = 'paused';
+      execLabel = 'Dijeda';
+    }
+    if (execStatePill) {
+      execStatePill.dataset.state = execState;
+      execStatePill.textContent = execLabel;
+    }
+
+    if (playRunning) {
+      playBtn.textContent = '⏸ Jeda';
+    } else if (currentStep > 0 && !episodeDone) {
+      playBtn.textContent = debugHeuristic ? '▶ Lanjut Heuristik' : '▶ Lanjut Play';
+    } else {
+      playBtn.textContent = debugHeuristic ? '▶ Jalankan Heuristik (Debug)' : '▶ Jalankan Model';
+    }
+  }
+
   function updatePlayButtonLabel() {
-    if (playRunning) return;
-    playBtn.textContent = debugHeuristic ? '▶ Jalankan Heuristik (Debug)' : '▶ Jalankan Model';
+    syncExecutionStateUI();
   }
 
   function refreshDockAvailability() {
     const modelUnavailable = !debugHeuristic && compatibleRunsCount === 0;
-    playBtn.disabled = episodeDone || modelUnavailable;
-    autoStepBtn.disabled = episodeDone || modelUnavailable;
+    playBtn.disabled = episodeDone || manualMode || modelUnavailable;
+    if (nextStepBtn) {
+      nextStepBtn.disabled = episodeDone || playRunning || isStepping || (!manualMode && modelUnavailable);
+      nextStepBtn.textContent = manualMode ? '⏭ Next Step (Manual)' : '⏭ Next Step';
+    }
+    stepBtn.disabled = episodeDone || playRunning || isStepping;
     playBtn.title = modelUnavailable ? 'Tidak ada run yang kompatibel dengan config aktif. Latih model dulu atau aktifkan mode debug heuristik di Pengaturan Episode.' : '';
+    syncExecutionStateUI();
   }
 
   const debugToggleBtn = root.querySelector('#btn-sim-debug-toggle');
@@ -184,22 +333,82 @@ export function initSimulationPage(root) {
     syncSetupRunVisibility();
   });
 
+  function setAgentPopover(open) {
+    if (!agentPopover || !agentPickerBtn) return;
+    agentPopover.hidden = !open;
+    agentPickerBtn.setAttribute('aria-expanded', String(open));
+  }
+
+  agentPickerBtn?.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    setAgentPopover(agentPopover.hidden);
+  });
+
+  document.addEventListener('click', (ev) => {
+    if (agentPopover && !agentPopover.hidden && !ev.target.closest('.sim-agent-selector-wrap')) {
+      setAgentPopover(false);
+    }
+  });
+
   setupToggleBtn?.addEventListener('click', () => {
     const opening = setupRegion.hidden;
     setupRegion.hidden = !opening;
+    if (opening && logDrawer) {
+      logDrawer.hidden = true;
+      logToggleBtn?.setAttribute('aria-expanded', 'false');
+      logToggleBtn?.classList.remove('is-active');
+    }
     setupToggleBtn.setAttribute('aria-expanded', String(opening));
     setupToggleBtn.classList.toggle('is-active', opening);
   });
 
-  takeoverBtn?.addEventListener('click', () => {
-    const opening = manualDeck.hidden;
-    manualDeck.hidden = !opening;
-    takeoverBtn.setAttribute('aria-expanded', String(opening));
-    takeoverBtn.classList.toggle('is-active', opening);
-    takeoverBtn.textContent = opening ? '✕ Tutup Kendali' : '🎮 Ambil Kendali';
-    if (opening) {
-      manualDeck.querySelector('.action-card.is-selected:not(:disabled)')?.focus({ preventScroll: true });
+  setupCloseBtn?.addEventListener('click', () => {
+    setupRegion.hidden = true;
+    setupToggleBtn?.setAttribute('aria-expanded', 'false');
+    setupToggleBtn?.classList.remove('is-active');
+  });
+
+  logToggleBtn?.addEventListener('click', () => {
+    if (!logDrawer) return;
+    const opening = logDrawer.hidden;
+    logDrawer.hidden = !opening;
+    if (opening && setupRegion) {
+      setupRegion.hidden = true;
+      setupToggleBtn?.setAttribute('aria-expanded', 'false');
+      setupToggleBtn?.classList.remove('is-active');
     }
+    logToggleBtn.setAttribute('aria-expanded', String(opening));
+    logToggleBtn.classList.toggle('is-active', opening);
+  });
+
+  logCloseBtn?.addEventListener('click', () => {
+    if (!logDrawer) return;
+    logDrawer.hidden = true;
+    logToggleBtn?.setAttribute('aria-expanded', 'false');
+    logToggleBtn?.classList.remove('is-active');
+  });
+
+  function setManualMode(active) {
+    if (active) stopPlay();
+    manualMode = Boolean(active);
+    if (manualDeck) manualDeck.hidden = !manualMode;
+    takeoverBtn?.setAttribute('aria-expanded', String(manualMode));
+    takeoverBtn?.classList.toggle('is-active', manualMode);
+    if (takeoverBtn) {
+      takeoverBtn.textContent = manualMode ? '✕ Keluar Mode Manual' : '🎮 Ambil Kendali';
+    }
+    refreshDockAvailability();
+    if (manualMode) {
+      manualDeck?.querySelector('.action-card.is-selected:not(:disabled)')?.focus({ preventScroll: true });
+    }
+  }
+
+  takeoverBtn?.addEventListener('click', () => {
+    setManualMode(!manualMode);
+  });
+
+  returnModelBtn?.addEventListener('click', () => {
+    setManualMode(false);
   });
 
   function stopPlay() {
@@ -242,32 +451,31 @@ export function initSimulationPage(root) {
     const done = Boolean(sess.terminated || sess.truncated);
     const termReason = sess.info?.step_events?.termination_reason || '';
 
-    subtitle.textContent = done
-      ? `Episode selesai (${termReason || (sess.truncated ? 'truncated' : 'terminated')})`
-      : `Lokasi: ${gs.current_node_label || gs.current_node_id || '-'}`;
+    if (subtitle) {
+      subtitle.textContent = done
+        ? `Episode selesai (${termReason || (sess.truncated ? 'truncated' : 'terminated')})`
+        : `Lokasi: ${gs.current_node_label || gs.current_node_id || '-'}`;
+    }
 
     episodeDone = done;
     stepBtn.disabled = done;
     refreshDockAvailability();
 
-    contextStrip.innerHTML = `
-      <div class="stat-pill">
-        <div class="stat-pill-label">Hari &amp; Slot</div>
-        <div class="stat-pill-value">Hari ${gs.current_day ?? 1} · ${escapeHtml(humanSlotName(gs.time_slot_name))}${gs.time_slot_hours ? ` (${escapeHtml(gs.time_slot_hours)})` : ''}</div>
-      </div>
-      <div class="stat-pill">
-        <div class="stat-pill-label">Cuaca</div>
-        <div class="stat-pill-value">${gs.is_raining ? 'Hujan' : 'Cerah'}</div>
-      </div>
-      <div class="stat-pill">
-        <div class="stat-pill-label">Jadwal Kuliah</div>
-        <div class="stat-pill-value">${gs.is_class_scheduled_now ? 'Ada Kelas' : 'Kosong'}</div>
-      </div>
-    `;
+    if (weatherPill) {
+      weatherPill.textContent = gs.is_raining ? 'Hujan' : 'Cerah';
+      weatherPill.classList.toggle('is-rain', Boolean(gs.is_raining));
+    }
+    if (classPill) {
+      classPill.textContent = gs.is_class_scheduled_now ? 'Ada Kelas' : 'Kosong';
+      classPill.classList.toggle('is-class', Boolean(gs.is_class_scheduled_now));
+    }
+    if (contextStrip) {
+      contextStrip.innerHTML = '';
+    }
 
     balanceVal.textContent = formatIdr(obs.balance_idr ?? 0);
     attendVal.textContent = `${((obs.attendance_rate_so_far ?? 1) * 100).toFixed(0)}%`;
-    pantryVal.textContent = formatIdr(obs.pantry_inventory_value_idr ?? 0);
+    if (pantryVal) pantryVal.textContent = formatIdr(obs.pantry_inventory_value_idr ?? 0);
 
     const meterDefs = [
       ['Energi', obs.energy ?? 0, METER_ICONS.energy, (v) => v < 25],
@@ -278,26 +486,46 @@ export function initSimulationPage(root) {
     ];
     metersEl.innerHTML = meterDefs.map(([label, val, icon, isCritical]) => {
       const clamped = Math.max(0, Math.min(100, Number(val) || 0));
-      const onCount = Math.round(clamped / 10);
-      const segments = Array.from({ length: 10 }, (_, i) => `<span class="meter-seg${i < onCount ? ' is-on' : ''}"></span>`).join('');
+      const crit = isCritical(clamped);
       return `
-      <div class="meter-row${isCritical(clamped) ? ' is-critical' : ''}" role="progressbar" aria-label="${label}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(clamped)}">
-        <span class="meter-label">${icon}${label}</span>
-        <div class="meter-segments">${segments}</div>
-        <span class="num" style="text-align: right;">${clamped.toFixed(1)}</span>
+      <div class="sim-cond-tile${crit ? ' is-critical' : ''}" role="progressbar" aria-label="${label}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(clamped)}">
+        <div class="sim-cond-top">
+          <span class="sim-cond-name">${icon}${label}</span>
+          <span class="sim-cond-val num">${clamped.toFixed(1)}</span>
+        </div>
+        <div class="sim-cond-bar-track">
+          <div class="sim-cond-bar-fill" style="width: ${clamped}%"></div>
+        </div>
+        ${crit ? '<span class="meter-crit-badge">Kritis</span>' : ''}
       </div>`;
     }).join('');
 
     const sp = gs.spending_by_category_idr || sess.info?.spending_by_category_idr || {};
-    const spendingTotal = ['transport', 'grocery', 'external_food', 'cafe', 'minimarket_impulse']
-      .reduce((sum, key) => sum + Number(sp[key] || 0), 0);
+    const spendItems = [
+      ['Transport', Number(sp.transport || 0)],
+      ['Belanja Dapur', Number(sp.grocery || 0)],
+      ['Makan Luar', Number(sp.external_food || 0)],
+      ['Kafe & Impulsif', Number(sp.cafe || 0) + Number(sp.minimarket_impulse || 0)],
+    ];
+    const spendingTotal = spendItems.reduce((sum, [, val]) => sum + val, 0);
     spendingStrip.innerHTML = `
-      <div class="kv-panel-head">Pengeluaran Episode Berjalan</div>
-      <div class="kv-row"><span class="kv-key">Transportasi</span><span class="kv-val">${formatIdr(sp.transport)}</span></div>
-      <div class="kv-row"><span class="kv-key">Belanja Dapur</span><span class="kv-val">${formatIdr(sp.grocery)}</span></div>
-      <div class="kv-row"><span class="kv-key">Makan Luar</span><span class="kv-val">${formatIdr(sp.external_food)}</span></div>
-      <div class="kv-row"><span class="kv-key">Kafe &amp; Impulsif</span><span class="kv-val">${formatIdr((sp.cafe || 0) + (sp.minimarket_impulse || 0))}</span></div>
-      <div class="kv-row kv-total"><span class="kv-key">Total</span><span class="kv-val">${formatIdr(spendingTotal)}</span></div>
+      <div class="sim-strip-head">
+        <span>Pengeluaran Episode</span>
+        <strong class="num">${formatIdr(spendingTotal)}</strong>
+      </div>
+      <div class="sim-spend-list">
+        ${spendItems.map(([label, val]) => {
+          const pct = spendingTotal > 0 ? Math.round((val / spendingTotal) * 100) : 0;
+          return `
+            <div class="sim-spend-row">
+              <div class="sim-spend-meta">
+                <span>${label}</span>
+                <span class="num">${formatIdr(val)}</span>
+              </div>
+              <div class="sim-spend-bar"><span style="width: ${pct}%"></span></div>
+            </div>`;
+        }).join('')}
+      </div>
     `;
 
     const pantry = gs.pantry || {};
@@ -305,6 +533,7 @@ export function initSimulationPage(root) {
     const readyLabels = { meal_prep: 'Meal Prep', packed_lunch: 'Bekal' };
     const pantrySlots = Object.entries(pantry)
       .map(([k, qty]) => ({
+        key: k,
         label: readyLabels[k] || ingsCfg[k]?.label || k,
         qty: Number(qty || 0),
         isReadyMeal: Boolean(readyLabels[k]),
@@ -312,14 +541,18 @@ export function initSimulationPage(root) {
       .filter((slot) => slot.qty > 0 || slot.isReadyMeal);
     const slotsHtml = pantrySlots.length
       ? pantrySlots.map((slot) => `
-          <div class="inventory-slot${slot.qty > 0 ? '' : ' is-empty'}" title="${escapeHtml(slot.label)}">
-            <span class="inventory-slot-qty num">${slot.qty}</span>
-            <span class="inventory-slot-label">${escapeHtml(slot.label)}</span>
+          <div class="sim-pantry-chip${slot.qty > 0 ? '' : ' is-empty'}" title="${escapeHtml(slot.label)}">
+            ${getInventoryIconSvg(slot.key, slot.label)}
+            <span class="num">${slot.qty}</span>
+            <span>${escapeHtml(slot.label)}</span>
           </div>`).join('')
-      : '<div class="inventory-slot is-empty"><span class="inventory-slot-label">Dapur kosong</span></div>';
+      : '<span class="sim-pantry-empty">Dapur kosong</span>';
     pantryStrip.innerHTML = `
-      <div class="kv-panel-head">Inventori Dapur</div>
-      <div class="inventory-grid">${slotsHtml}</div>
+      <div class="sim-strip-head">
+        <span>Stok Dapur</span>
+        <strong class="num">${formatIdr(obs.pantry_inventory_value_idr ?? 0)}</strong>
+      </div>
+      <div class="sim-pantry-chips">${slotsHtml}</div>
     `;
 
     const headMeta = [
@@ -352,7 +585,8 @@ export function initSimulationPage(root) {
             ${labels.map((lbl, idx) => {
               const allowed = Boolean(masks[idx]);
               const isSelected = selectedActions[h] === idx;
-              return `<button type="button" class="action-card${isSelected ? ' is-selected' : ''}" data-action-head="${h}" data-action-index="${idx}" ${allowed && !done ? '' : 'disabled'} aria-pressed="${isSelected}">${allowed ? '' : '<span class="action-card-lock" aria-hidden="true">Terkunci</span>'}${escapeHtml(lbl)}</button>`;
+              const iconHtml = h === 'activity' ? getActivityIconSvg(lbl) : '';
+              return `<button type="button" class="action-card${h === 'activity' ? ' is-activity-tile' : ''}${isSelected ? ' is-selected' : ''}" data-action-head="${h}" data-action-index="${idx}" ${allowed && !done ? '' : 'disabled'} aria-pressed="${isSelected}">${iconHtml}<span class="action-card-text">${escapeHtml(lbl)}</span>${allowed ? '' : '<span class="action-card-lock" aria-hidden="true">Terkunci</span>'}</button>`;
             }).join('')}
           </div>
         </div>
@@ -408,12 +642,59 @@ export function initSimulationPage(root) {
     }
 
     const lastLog = appState.simLogs[appState.simLogs.length - 1];
-    if (latestEventEl) {
+    if (eventFeedEl) {
       if (lastLog) {
-        const tagText = lastLog.tags?.length ? ` · ${lastLog.tags.join(' · ')}` : '';
-        latestEventEl.textContent = `Step ${lastLog.step} · ${lastLog.time} · ${lastLog.location} — ${lastLog.activity} · reward ${lastLog.reward.toFixed(2)}${tagText}`;
+        const rewardSign = lastLog.reward >= 0 ? '+' : '';
+        const rewardCls = lastLog.reward >= 0 ? 'is-pos' : 'is-neg';
+        const mealLabel = MEAL_LABELS[lastLog.meal] || humanRouteName(lastLog.meal);
+        const routeLabel = humanRouteName(lastLog.route);
+        const sc = lastLog.stepCost || {};
+        const mealCostText = sc.external_food > 0 ? formatIdr(sc.external_food) : 'Rp 0';
+        const transportCostText = sc.transport > 0 ? formatIdr(sc.transport) : 'Rp 0';
+        const otherCost = (sc.grocery || 0) + (sc.cafe || 0) + (sc.minimarket_impulse || 0);
+        const totalStepCost = (sc.external_food || 0) + (sc.transport || 0) + otherCost;
+        const tagsHtml = (lastLog.tags || []).length
+          ? `<div class="sim-event-tags">${lastLog.tags.map((t) => `<span class="sim-event-tag">${escapeHtml(t)}</span>`).join('')}</div>`
+          : '';
+        eventFeedEl.innerHTML = `
+          <div class="sim-spotlight-top">
+            <span class="sim-event-step num">Step ${lastLog.step}</span>
+            <span class="sim-event-reward num ${rewardCls}">Reward ${rewardSign}${lastLog.reward.toFixed(2)}</span>
+          </div>
+          <div class="sim-spotlight-action">
+            <span class="sim-spotlight-icon-box">${getActivityIconSvg(lastLog.activity)}</span>
+            <div class="sim-spotlight-titles">
+              <strong class="sim-spotlight-activity">${escapeHtml(lastLog.activity)}</strong>
+              <span class="sim-spotlight-loc">${escapeHtml(lastLog.location)}</span>
+            </div>
+          </div>
+          <div class="sim-spotlight-rows">
+            <div class="sim-spotlight-row">
+              <span class="sim-spotlight-k">Makan</span>
+              <span class="sim-spotlight-v">${escapeHtml(mealLabel)}</span>
+              <span class="sim-spotlight-cost num">${mealCostText}</span>
+            </div>
+            <div class="sim-spotlight-row">
+              <span class="sim-spotlight-k">Perjalanan</span>
+              <span class="sim-spotlight-v">${escapeHtml(routeLabel)}</span>
+              <span class="sim-spotlight-cost num">${transportCostText}</span>
+            </div>
+            ${otherCost > 0 ? `
+            <div class="sim-spotlight-row">
+              <span class="sim-spotlight-k">Lainnya</span>
+              <span class="sim-spotlight-v">Belanja / Kafe</span>
+              <span class="sim-spotlight-cost num">${formatIdr(otherCost)}</span>
+            </div>` : ''}
+            <div class="sim-spotlight-row is-total">
+              <span class="sim-spotlight-k">Keluar Step Ini</span>
+              <span class="sim-spotlight-v"></span>
+              <span class="sim-spotlight-cost num">${formatIdr(totalStepCost)}</span>
+            </div>
+          </div>
+          ${tagsHtml}
+        `;
       } else {
-        latestEventEl.textContent = 'Belum ada langkah dijalankan.';
+        eventFeedEl.innerHTML = '<div class="sim-spotlight-empty">Belum ada langkah dijalankan. Klik <strong>Jalankan Model</strong> atau <strong>Next Step</strong>.</div>';
       }
     }
 
@@ -439,11 +720,22 @@ export function initSimulationPage(root) {
       }
     }
 
+    const slotKey = gs.time_slot_name || 'siang';
+    const isRaining = Boolean(gs.is_raining);
+    if (graphStageEl) {
+      graphStageEl.dataset.timeSlot = slotKey;
+      graphStageEl.dataset.raining = String(isRaining);
+    }
+    if (rainOverlayEl) rainOverlayEl.hidden = !isRaining;
+
     const lastEdges = sess.info?.step_events?.traversed_edges || [];
     const agentRouteNodeIds = buildAgentRouteNodeIds(sess);
     viewport.render(appState.worldConfig, {
       interactive: false,
+      diorama: true,
+      timeSlot: slotKey,
       agentNodeId: gs.current_node_id,
+      agentState: { energy: obs.energy, mood: obs.mood },
       agentRouteNodeIds,
       agentAnimateMs: agentRouteNodeIds.length >= 2 ? Math.min(260, Math.round(260 / playSpeedFactor)) : 0,
       highlightedEdgeIds: lastEdges,
@@ -472,6 +764,16 @@ export function initSimulationPage(root) {
   function pushLog(snap) {
     const ev = snap.info?.step_events || {};
     const gs = snap.graph_state || {};
+    const sp = gs.spending_by_category_idr || snap.info?.spending_by_category_idr || {};
+    const prev = lastSpendingSnapshot || {};
+    const stepCost = {
+      transport: Math.max(0, Number(sp.transport || 0) - Number(prev.transport || 0)),
+      grocery: Math.max(0, Number(sp.grocery || 0) - Number(prev.grocery || 0)),
+      external_food: Math.max(0, Number(sp.external_food || 0) - Number(prev.external_food || 0)),
+      cafe: Math.max(0, Number(sp.cafe || 0) - Number(prev.cafe || 0)),
+      minimarket_impulse: Math.max(0, Number(sp.minimarket_impulse || 0) - Number(prev.minimarket_impulse || 0)),
+    };
+    lastSpendingSnapshot = { ...sp };
     const actSpec = (appState.worldConfig?.activities || []).find((a) => a.id === ev.executed_activity);
     appState.simLogs.push({
       step: gs.current_step ?? 0,
@@ -482,6 +784,7 @@ export function initSimulationPage(root) {
       meal: ev.executed_meal_mode || 'skip',
       balance: snap.observation?.balance_idr ?? 0,
       reward: snap.reward ?? 0,
+      stepCost,
       tags: formatStepEventTags(ev),
     });
   }
@@ -497,6 +800,7 @@ export function initSimulationPage(root) {
     appState.simStale = false;
     appState.simLogs = [];
     lastNodeId = sess.graph_state?.current_node_id || null;
+    lastSpendingSnapshot = { ...(sess.graph_state?.spending_by_category_idr || {}) };
     Object.keys(selectedActions).forEach((h) => delete selectedActions[h]);
     renderSession();
   }
@@ -510,6 +814,7 @@ export function initSimulationPage(root) {
   async function doAutoStep() {
     if (isStepping) return;
     isStepping = true;
+    refreshDockAvailability();
     try {
       await ensureSession();
       if (appState.simSession.terminated || appState.simSession.truncated) {
@@ -526,6 +831,7 @@ export function initSimulationPage(root) {
       if (snap.terminated || snap.truncated) stopPlay();
     } finally {
       isStepping = false;
+      refreshDockAvailability();
     }
   }
 
@@ -557,39 +863,59 @@ export function initSimulationPage(root) {
   runSel.addEventListener('change', updateModelPickerState);
   ckptSel.addEventListener('change', updateModelPickerState);
 
-  stepBtn.addEventListener('click', async () => {
+  async function executeSingleManualStep() {
     if (isStepping) return;
     isStepping = true;
+    refreshDockAvailability();
     try {
       await ensureSession();
+      if (appState.simSession.terminated || appState.simSession.truncated) return;
       const heads = ['activity', 'route', 'meal_mode', 'cook_combo', 'bring_bekal', 'grocery_bundle'];
       const action = heads.map((h) => Number(selectedActions[h] ?? 0));
       const snap = await api.stepSimSession(appState.simSession.session_id, action);
       appState.simSession = snap;
       pushLog(snap);
       renderSession();
-    } catch (err) {
-      showToast(`Step gagal: ${err.message}`, 4500);
     } finally {
       isStepping = false;
+      refreshDockAvailability();
+    }
+  }
+
+  stepBtn.addEventListener('click', () => {
+    executeSingleManualStep().catch((err) => showToast(`Step manual gagal: ${err.message}`, 4500));
+  });
+
+  nextStepBtn?.addEventListener('click', () => {
+    if (playRunning || isStepping) return;
+    if (manualMode) {
+      executeSingleManualStep().catch((err) => showToast(`Next step gagal: ${err.message}`, 4500));
+    } else {
+      doAutoStep()
+        .then(() => refreshDockAvailability())
+        .catch((err) => showToast(`Next step gagal: ${err.message}`, 4500));
     }
   });
 
-  autoStepBtn.addEventListener('click', () => {
-    doAutoStep().catch((err) => showToast(`Auto-step gagal: ${err.message}`, 4500));
-  });
-
   playBtn.addEventListener('click', () => {
+    if (manualMode) return;
     if (playRunning) {
       stopPlay();
+      refreshDockAvailability();
     } else {
       playRunning = true;
-      playBtn.textContent = '⏸ Jeda';
+      refreshDockAvailability();
       scheduleNextPlayStep();
     }
   });
 
   root.querySelector('#btn-sim-reset').addEventListener('click', () => {
+    rebuildSession().catch((err) => showToast(`Reset gagal: ${err.message}`));
+  });
+  quickResetBtn?.addEventListener('click', () => {
+    rebuildSession().catch((err) => showToast(`Reset gagal: ${err.message}`));
+  });
+  resultResetBtn?.addEventListener('click', () => {
     rebuildSession().catch((err) => showToast(`Reset gagal: ${err.message}`));
   });
   root.querySelector('#btn-sim-apply-new').addEventListener('click', () => {
