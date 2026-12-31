@@ -1,114 +1,220 @@
 <section id="panel-simulation" class="tab-panel" role="tabpanel" hidden>
-  <div class="stack-col">
+  <div class="sim-arena">
     <div id="sim-stale-banner" class="notice-bar" hidden>
       <span>Konfigurasi berubah sejak simulasi ini dimulai. Reset sesi untuk menerapkan aturan terbaru.</span>
       <button id="btn-sim-apply-new" class="btn btn-sm btn-primary" type="button">Terapkan &amp; Reset</button>
     </div>
 
-    <div class="split-layout">
-      <div class="stack-col">
-        <div class="panel">
-          <div class="panel-head">
-            <div>
-              <h2>Simulasi &amp; Replay Peta</h2>
-              <p class="panel-sub" id="sim-step-subtitle">Step 0 · Siap dijalankan</p>
+    <header class="sim-top-hud">
+      <div class="sim-agent-selector-wrap">
+        <button id="btn-sim-agent-picker" class="sim-agent-trigger" type="button" aria-expanded="false" aria-controls="sim-agent-popover">
+          <span class="sim-agent-dot" aria-hidden="true"></span>
+          <span class="sim-agent-trigger-text">
+            <span id="sim-agent-name" class="sim-agent-name">Memuat model…</span>
+            <span id="sim-agent-ckpt" class="sim-agent-ckpt"></span>
+          </span>
+          <span class="sim-agent-caret" aria-hidden="true">▾</span>
+        </button>
+
+        <div id="sim-agent-popover" class="sim-agent-popover" hidden>
+          <div class="sim-popover-title">Pilih Agen Terlatih</div>
+          <label class="sim-setup-field">Run Model
+            <select id="sim-run-select" class="control-select"></select>
+          </label>
+          <label class="sim-setup-field">Checkpoint
+            <select id="sim-ckpt-select" class="control-select">
+              <option value="best">best</option>
+              <option value="final">final</option>
+            </select>
+          </label>
+          <p id="sim-model-hint" class="sim-model-hint" aria-live="polite">Memuat model…</p>
+        </div>
+      </div>
+
+      <div class="sim-clock-cluster">
+        <div class="sim-clock-widget">
+          <svg id="sim-analog-clock" class="sim-analog-clock" width="38" height="38" viewBox="0 0 38 38" aria-hidden="true">
+            <circle cx="19" cy="19" r="17" fill="var(--bg-subtle)" stroke="var(--border-strong)" stroke-width="2"/>
+            <circle cx="19" cy="4.5" r="1" fill="var(--ink-muted)"/>
+            <circle cx="33.5" cy="19" r="1" fill="var(--ink-muted)"/>
+            <circle cx="19" cy="33.5" r="1" fill="var(--ink-muted)"/>
+            <circle cx="4.5" cy="19" r="1" fill="var(--ink-muted)"/>
+            <line id="sim-clock-hour" x1="19" y1="19" x2="19" y2="10" stroke="var(--ink-primary)" stroke-width="2.4" stroke-linecap="round"/>
+            <line id="sim-clock-min" x1="19" y1="19" x2="19" y2="7" stroke="var(--graph-route-fast)" stroke-width="1.6" stroke-linecap="round"/>
+            <circle cx="19" cy="19" r="2.2" fill="var(--ink-primary)"/>
+          </svg>
+          <div class="sim-clock-readout">
+            <div class="sim-clock-top">
+              <strong id="sim-digital-time" class="sim-digital-time num">06:00–09:30</strong>
+              <span id="sim-slot-label" class="sim-slot-label">Pagi Hari</span>
+              <span id="sim-weather-pill" class="sim-env-pill">Cerah</span>
+              <span id="sim-class-pill" class="sim-env-pill">Kosong</span>
             </div>
-            <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 6px;">
-              <input id="sim-seed-input" class="control-input num" type="number" min="0" step="1" value="42" style="width: 70px;" aria-label="Seed Episode">
-              <select id="sim-policy-mode" class="control-select" style="width: 165px;">
-                <option value="heuristic">Heuristic Expert</option>
-                <option value="model">Model Terlatih (Run)</option>
-              </select>
-              <select id="sim-run-select" class="control-select" style="width: 245px;" hidden></select>
-              <select id="sim-ckpt-select" class="control-select" style="width: 78px;" hidden>
-                <option value="best">best</option>
-                <option value="final">final</option>
-              </select>
-              <button id="btn-sim-autostep" class="btn btn-sm btn-primary" type="button">Auto Step</button>
-              <button id="btn-sim-play" class="btn btn-sm" type="button">Play</button>
-              <button id="btn-sim-reset" class="btn btn-sm" type="button">Reset</button>
+            <div class="sim-clock-meta">
+              <span id="sim-day-badge" class="sim-day-badge num">Hari 1/30</span>
+              <span id="sim-step-badge" class="sim-step-badge num">Step 0/150</span>
             </div>
           </div>
-          <div class="graph-stage" style="height: 440px;">
+        </div>
+        <div id="sim-progress-bar" class="progress-track sim-progress-track" role="progressbar" aria-label="Progres episode 30 hari"
+             aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div id="sim-progress-fill" class="progress-fill" style="width: 0%"></div>
+          <span class="sim-milestone" style="left: 23.3%" title="Hari 7"></span>
+          <span class="sim-milestone" style="left: 46.7%" title="Hari 14"></span>
+          <span class="sim-milestone" style="left: 70%" title="Hari 21"></span>
+        </div>
+      </div>
+
+      <div class="sim-score-cluster">
+        <div class="sim-status-group">
+          <span id="sim-mode-pill" class="sim-mode-pill" data-mode="model">Mode: Model</span>
+          <span id="sim-exec-state-pill" class="sim-exec-pill" data-state="ready">Siap</span>
+        </div>
+        <div class="sim-reward-box">
+          <span id="sim-hud-reward" class="sim-hud-reward num">Reward: -</span>
+          <svg id="sim-reward-spark" class="sim-reward-spark" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true">
+            <polyline id="sim-reward-line" points="0,12 100,12" fill="none" stroke="var(--graph-route-fast)" stroke-width="1.8" vector-effect="non-scaling-stroke"></polyline>
+          </svg>
+        </div>
+        <div class="sim-top-actions">
+          <button id="btn-sim-log-toggle" class="btn btn-sm" type="button" aria-expanded="false" aria-controls="sim-log-drawer">Riwayat</button>
+          <button id="btn-sim-setup-toggle" class="btn btn-sm" type="button" aria-expanded="false" aria-controls="sim-setup-region">Pengaturan</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="sim-main-grid">
+      <div class="sim-stage-col">
+        <div class="sim-world-viewport">
+          <div id="sim-graph-stage" class="graph-stage sim-graph-stage" data-time-slot="siang" data-raining="false">
             <svg id="sim-graph-svg" class="graph-svg" viewBox="0 0 820 440"></svg>
+
             <div class="map-zoom-controls" aria-label="Kontrol Zoom Peta Simulasi">
               <button id="btn-sim-zoom-in" class="map-zoom-btn" type="button" title="Perbesar">+</button>
               <button id="btn-sim-zoom-out" class="map-zoom-btn" type="button" title="Perkecil">−</button>
               <button id="btn-sim-fit" class="map-zoom-btn" type="button" title="Pas ke Layar">Fit</button>
             </div>
-            <div class="graph-legend">
-              <span class="legend-item"><span class="legend-dot" style="background: var(--graph-agent);"></span>Posisi Agen</span>
-              <span class="legend-item"><span class="legend-dot" style="background: var(--graph-route-fast);"></span>Rute Terakhir</span>
-              <span class="legend-item"><span class="legend-dot" style="background: var(--graph-home);"></span>Home</span>
-              <span class="legend-item"><span class="legend-dot" style="background: var(--graph-campus);"></span>Kampus / Hub</span>
-              <span class="legend-item"><span class="legend-dot" style="background: var(--graph-third-place);"></span>Kafe</span>
-            </div>
+
             <div class="graph-scale-bar num">
               <div id="sim-scale-line" class="scale-bar-line" style="width: 100px;"></div>
               <span id="sim-scale-label">1 km</span>
             </div>
-          </div>
-        </div>
 
-        <div class="panel">
-          <div class="panel-head">
-            <h2>Riwayat Langkah</h2>
-          </div>
-          <div class="panel-body" style="max-height: 230px; overflow: auto; padding: 0;">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Step</th>
-                  <th>Waktu</th>
-                  <th>Lokasi</th>
-                  <th>Aktivitas</th>
-                  <th>Rute</th>
-                  <th>Makan</th>
-                  <th>Saldo</th>
-                  <th>Reward</th>
-                </tr>
-              </thead>
-              <tbody id="sim-log-tbody"></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      <div class="stack-col">
-        <div class="panel">
-          <div class="panel-head">
-            <h2>Kondisi Mahasiswa &amp; Pengeluaran</h2>
-          </div>
-          <div class="panel-body stack-col" style="gap: 10px;">
-            <div id="sim-context-strip" class="stat-pills"></div>
-            <div class="metric-strip">
-              <div class="metric-box">
-                <div class="metric-box-label">Saldo Sisa</div>
-                <div class="metric-box-value num" id="sim-balance-val">-</div>
+            <div id="sim-setup-region" class="sim-drawer sim-setup-drawer" hidden>
+              <div class="sim-drawer-head">
+                <h3>Pengaturan Episode</h3>
+                <button id="btn-sim-setup-close" class="btn btn-sm" type="button" aria-label="Tutup pengaturan">✕</button>
               </div>
-              <div class="metric-box">
-                <div class="metric-box-label">Kehadiran</div>
-                <div class="metric-box-value num" id="sim-attend-val">-</div>
-              </div>
-              <div class="metric-box">
-                <div class="metric-box-label">Stok Dapur</div>
-                <div class="metric-box-value num" id="sim-pantry-val">-</div>
+              <label class="sim-setup-field">Seed episode
+                <input id="sim-seed-input" class="control-input num" type="number" min="0" step="1" value="42" aria-label="Seed Episode">
+              </label>
+              <button id="btn-sim-reset" class="btn btn-sm" type="button">Reset Episode</button>
+              <div class="sim-debug-box">
+                <button id="btn-sim-debug-toggle" class="btn btn-sm" type="button" aria-pressed="false">Debug heuristik BC</button>
               </div>
             </div>
-            <div id="sim-meters" class="stack-col" style="gap: 8px;"></div>
-            <div id="sim-spending-strip" class="kv-panel"></div>
-            <div id="sim-pantry-strip" class="kv-panel"></div>
+
+            <div id="sim-log-drawer" class="sim-drawer sim-log-drawer" hidden>
+              <div class="sim-drawer-head">
+                <h3>Riwayat Langkah</h3>
+                <button id="btn-sim-log-close" class="btn btn-sm" type="button" aria-label="Tutup riwayat">✕</button>
+              </div>
+              <div class="sim-log-body">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Step</th>
+                      <th>Waktu</th>
+                      <th>Lokasi</th>
+                      <th>Aktivitas</th>
+                      <th>Rute</th>
+                      <th>Makan</th>
+                      <th>Saldo</th>
+                      <th>Reward</th>
+                    </tr>
+                  </thead>
+                  <tbody id="sim-log-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div id="sim-stage-error" class="sim-stage-error" hidden>
+              <p id="sim-stage-error-text"></p>
+              <button id="btn-sim-retry" class="btn btn-sm btn-primary" type="button">Coba Lagi</button>
+            </div>
+
+            <div id="sim-result-card" class="sim-result-overlay" role="dialog" aria-labelledby="sim-result-heading" hidden>
+              <div class="sim-result-dialog">
+                <div class="sim-result-head">
+                  <h2 id="sim-result-heading">Hasil Evaluasi Agen</h2>
+                  <span id="sim-result-reason" class="sim-result-reason"></span>
+                </div>
+                <div id="sim-result-metrics" class="metric-strip sim-result-metrics"></div>
+                <div class="sim-result-actions">
+                  <button id="btn-sim-result-rewind" class="btn" type="button">⏮ Rewind Step</button>
+                  <button id="btn-sim-result-reset" class="btn btn-primary" type="button">Reset Episode</button>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
-        <div class="panel">
-          <div class="panel-head">
-            <h2>Kendali Aksi Manual</h2>
-            <button id="btn-sim-step" class="btn btn-sm btn-primary" type="button">Jalankan Step</button>
+        <footer class="sim-command-bar" data-mode="model">
+          <div class="sim-dock-row">
+            <button id="btn-sim-play" class="btn btn-primary sim-cta-play" type="button" disabled>▶ Jalankan Model</button>
+            <button id="btn-sim-rewind" class="btn sim-dock-btn sim-rewind-btn" type="button" disabled title="Mundur 1 step">⏮ Rewind</button>
+            <button id="btn-sim-next-step" class="btn sim-dock-btn sim-next-btn" type="button" disabled title="Maju 1 step">⏭ Next Step</button>
+            <div class="sim-speed-group" role="group" aria-label="Kecepatan Play">
+              <button type="button" class="sim-speed-btn" data-speed-factor="0.1" aria-pressed="false">0,1×</button>
+              <button type="button" class="sim-speed-btn" data-speed-factor="0.25" aria-pressed="false">0,25×</button>
+              <button type="button" class="sim-speed-btn" data-speed-factor="0.5" aria-pressed="false">0,5×</button>
+              <button type="button" class="sim-speed-btn is-active" data-speed-factor="1" aria-pressed="true">1×</button>
+              <button type="button" class="sim-speed-btn" data-speed-factor="2" aria-pressed="false">2×</button>
+              <button type="button" class="sim-speed-btn" data-speed-factor="4" aria-pressed="false">4×</button>
+            </div>
+            <button id="btn-sim-quick-reset" class="btn sim-dock-btn" type="button">Reset</button>
+            <button id="btn-sim-takeover" class="btn sim-dock-btn sim-takeover-btn" type="button" aria-expanded="false" aria-controls="sim-manual-deck">🎮 Ambil Kendali</button>
           </div>
-          <div class="panel-body stack-col" style="gap: 8px;" id="sim-action-form"></div>
-        </div>
+
+          <div id="sim-manual-deck" class="sim-manual-deck" hidden>
+            <div class="sim-manual-deck-head">
+              <h3>Kendali Manual</h3>
+              <button id="btn-sim-return-model" class="btn btn-sm" type="button">Kembali ke Mode Model</button>
+            </div>
+            <div class="stack-col" style="gap: 10px;" id="sim-action-form"></div>
+            <div class="sim-manual-deck-actions">
+              <button id="btn-sim-step" class="btn btn-primary sim-cta-step" type="button" disabled>⏭ Next Step (Manual)</button>
+            </div>
+          </div>
+        </footer>
       </div>
+
+      <aside class="sim-inspector" aria-label="Diagnostik Agen">
+        <div id="sim-event-feed" class="sim-step-spotlight" aria-live="polite">
+          <div class="sim-spotlight-empty">Belum ada langkah dijalankan. Klik <strong>Jalankan Model</strong> atau <strong>Next Step</strong>.</div>
+        </div>
+
+        <div class="sim-inspector-hero">
+          <div class="sim-hero-metric">
+            <span class="sim-hero-label">Saldo Sisa</span>
+            <span id="sim-balance-val" class="sim-hero-value num">-</span>
+          </div>
+          <div class="sim-hero-metric">
+            <span class="sim-hero-label">Kehadiran</span>
+            <span id="sim-attend-val" class="sim-hero-value num">-</span>
+          </div>
+        </div>
+
+        <div class="sim-inspector-section">
+          <div class="sim-section-label">Kondisi Agen</div>
+          <div id="sim-meters" class="sim-condition-grid"></div>
+        </div>
+
+        <div class="sim-inspector-section sim-inspector-secondary">
+          <div id="sim-spending-strip" class="sim-spend-block"></div>
+          <div id="sim-pantry-strip" class="sim-pantry-block"></div>
+        </div>
+      </aside>
     </div>
   </div>
 </section>
