@@ -87,50 +87,7 @@
       <div class="sim-stage-col">
         <div class="sim-world-viewport">
           <div id="sim-graph-stage" class="graph-stage sim-graph-stage" data-time-slot="siang" data-raining="false">
-            <svg id="sim-sky-layer" class="sim-sky-layer" viewBox="0 0 820 440" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-              <!-- Daytime / Morning / Evening Sun -->
-              <g class="sim-sky-sun">
-                <circle cx="680" cy="72" r="28" fill="oklch(0.86 0.14 85)" opacity="0.35"/>
-                <circle cx="680" cy="72" r="18" fill="oklch(0.84 0.16 82)"/>
-              </g>
-              <!-- Night Moon & Stars -->
-              <g class="sim-sky-night">
-                <path d="M690 48a20 20 0 1 0 18 28 16 16 0 1 1-18-28z" fill="oklch(0.90 0.06 85)"/>
-                <circle class="sim-star s1" cx="120" cy="48" r="2" fill="oklch(0.92 0.04 90)"/>
-                <circle class="sim-star s2" cx="240" cy="34" r="1.6" fill="oklch(0.92 0.04 90)"/>
-                <circle class="sim-star s3" cx="380" cy="58" r="2.2" fill="oklch(0.92 0.04 90)"/>
-                <circle class="sim-star s4" cx="520" cy="40" r="1.8" fill="oklch(0.92 0.04 90)"/>
-                <circle class="sim-star s5" cx="760" cy="62" r="1.6" fill="oklch(0.92 0.04 90)"/>
-              </g>
-              <!-- Drifting Flat Clouds -->
-              <g class="sim-sky-clouds" fill="oklch(1 0 0)" opacity="0.55">
-                <g class="sim-cloud c1">
-                  <rect x="90" y="54" width="68" height="18" rx="9"/>
-                  <circle cx="114" cy="54" r="12"/><circle cx="136" cy="52" r="14"/>
-                </g>
-                <g class="sim-cloud c2">
-                  <rect x="420" y="38" width="84" height="20" rx="10"/>
-                  <circle cx="448" cy="38" r="14"/><circle cx="476" cy="36" r="16"/>
-                </g>
-              </g>
-            </svg>
             <svg id="sim-graph-svg" class="graph-svg" viewBox="0 0 820 440"></svg>
-            <svg id="sim-rain-overlay" class="sim-rain-overlay" viewBox="0 0 820 440" preserveAspectRatio="none" aria-hidden="true" hidden>
-              <g class="sim-rain-streaks" stroke="var(--stage-rain)" stroke-width="1.5" stroke-linecap="round" opacity="0.5">
-                <line x1="60" y1="20" x2="48" y2="56"/><line x1="140" y1="70" x2="128" y2="106"/>
-                <line x1="220" y1="15" x2="208" y2="51"/><line x1="300" y1="90" x2="288" y2="126"/>
-                <line x1="380" y1="35" x2="368" y2="71"/><line x1="460" y1="110" x2="448" y2="146"/>
-                <line x1="540" y1="25" x2="528" y2="61"/><line x1="620" y1="80" x2="608" y2="116"/>
-                <line x1="700" y1="40" x2="688" y2="76"/><line x1="780" y1="95" x2="768" y2="131"/>
-                <line x1="95" y1="180" x2="83" y2="216"/><line x1="185" y1="240" x2="173" y2="276"/>
-                <line x1="275" y1="165" x2="263" y2="201"/><line x1="355" y1="260" x2="343" y2="296"/>
-                <line x1="445" y1="190" x2="433" y2="226"/><line x1="525" y1="275" x2="513" y2="311"/>
-                <line x1="615" y1="205" x2="603" y2="241"/><line x1="695" y1="285" x2="683" y2="321"/>
-                <line x1="775" y1="215" x2="763" y2="251"/><line x1="120" y1="330" x2="108" y2="366"/>
-                <line x1="240" y1="355" x2="228" y2="391"/><line x1="390" y1="340" x2="378" y2="376"/>
-                <line x1="510" y1="365" x2="498" y2="401"/><line x1="650" y1="345" x2="638" y2="381"/>
-              </g>
-            </svg>
 
             <div class="map-zoom-controls" aria-label="Kontrol Zoom Peta Simulasi">
               <button id="btn-sim-zoom-in" class="map-zoom-btn" type="button" title="Perbesar">+</button>

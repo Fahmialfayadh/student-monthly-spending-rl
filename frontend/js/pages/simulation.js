@@ -1,12 +1,13 @@
 import { api } from '../api.js';
 import { createSpatialGraphViewport } from '../graph_canvas.js';
+import { createPixiAtmosphere } from '../pixi_atmosphere.js';
 import { appState, showToast } from '../state.js';
 import { escapeHtml, formatIdr, formatRunDisplayLabel } from '../utils.js';
 
 export function initSimulationPage(root) {
   const svg = root.querySelector('#sim-graph-svg');
   const graphStageEl = root.querySelector('#sim-graph-stage');
-  const rainOverlayEl = root.querySelector('#sim-rain-overlay');
+  const atmosphere = createPixiAtmosphere(graphStageEl);
   const scaleLine = root.querySelector('#sim-scale-line');
   const scaleLabel = root.querySelector('#sim-scale-label');
   const subtitle = root.querySelector('#sim-step-subtitle');
@@ -747,7 +748,7 @@ export function initSimulationPage(root) {
       graphStageEl.dataset.timeSlot = slotKey;
       graphStageEl.dataset.raining = String(isRaining);
     }
-    if (rainOverlayEl) rainOverlayEl.hidden = !isRaining;
+    atmosphere.setState({ timeSlot: slotKey, raining: isRaining });
 
     const lastEdges = sess.info?.step_events?.traversed_edges || [];
     const agentRouteNodeIds = buildAgentRouteNodeIds(sess);
