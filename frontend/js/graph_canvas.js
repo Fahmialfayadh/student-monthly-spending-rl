@@ -8,68 +8,168 @@ const ZONE_COLORS = {
 
 export const WORLD_UNITS_PER_KM = 100;
 
-// Inline line icons (24x24) drawn inside node markers. Keyed by zone so custom
-// locations keep a consistent map language; unknown zones fall back to `custom`.
-const ZONE_ICONS = {
+// Flat illustrated place tiles (32x32 local coordinate space) per zone.
+// Unknown/custom zones fall back to `custom`.
+const PLACE_TILE_ART = {
   home: [
-    ['path', { d: 'M4 11.5 12 4l8 7.5' }],
-    ['path', { d: 'M6.5 9.5V20h11V9.5' }],
-    ['path', { d: 'M10 20v-4.5h4V20' }],
+    ['path', { d: 'M5 15L16 6l11 9', fill: 'none', 'stroke-width': '2.2' }],
+    ['rect', { x: '20', y: '7', width: '3', height: '4.5', rx: '0.6', fill: 'currentColor', opacity: '0.35' }],
+    ['path', { d: 'M7.5 14v11.5h17V14', fill: 'currentColor', opacity: '0.14' }],
+    ['path', { d: 'M7.5 14v11.5h17V14', fill: 'none', 'stroke-width': '1.8' }],
+    ['rect', { x: '13.5', y: '18.5', width: '5', height: '7', rx: '0.8', fill: 'currentColor', opacity: '0.75' }],
+    ['rect', { x: '9.5', y: '16.5', width: '2.8', height: '2.8', rx: '0.5', fill: 'currentColor', opacity: '0.45' }],
   ],
   campus: [
-    ['path', { d: 'M4 19.5c2.7-1.4 5.3-1.4 8 0 2.7-1.4 5.3-1.4 8 0V6c-2.7-1.4-5.3-1.4-8 0-2.7-1.4-5.3-1.4-8 0z' }],
-    ['path', { d: 'M12 6v13.5' }],
+    ['path', { d: 'M4.5 12L16 6l11.5 6z', fill: 'currentColor', opacity: '0.2' }],
+    ['path', { d: 'M4.5 12L16 6l11.5 6z', fill: 'none', 'stroke-width': '1.8' }],
+    ['rect', { x: '6', y: '12', width: '20', height: '13', fill: 'currentColor', opacity: '0.12' }],
+    ['path', { d: 'M6 12h20M6 25h20M9.5 12v13M14 12v13M18 12v13M22.5 12v13', fill: 'none', 'stroke-width': '1.7' }],
+    ['circle', { cx: '16', cy: '9.5', r: '1.3', fill: 'currentColor' }],
   ],
   third_place: [
-    ['path', { d: 'M5 10h11v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z' }],
-    ['path', { d: 'M16 11h1.8a2.4 2.4 0 0 1 0 4.8H16' }],
-    ['path', { d: 'M8.5 3.5c0 1.2.9 1.3.9 2.5M12.5 3.5c0 1.2.9 1.3.9 2.5' }],
+    ['path', { d: 'M6 10h20l1.5 4.5H4.5z', fill: 'currentColor', opacity: '0.25' }],
+    ['path', { d: 'M6 10h20l1.5 4.5H4.5z', fill: 'none', 'stroke-width': '1.7' }],
+    ['rect', { x: '6.5', y: '14.5', width: '19', height: '10.5', fill: 'currentColor', opacity: '0.1' }],
+    ['path', { d: 'M6.5 14.5v10.5h19V14.5', fill: 'none', 'stroke-width': '1.7' }],
+    ['path', { d: 'M11.5 17.5h6.5v3.2a3.2 3.2 0 0 1-6.5 0z', fill: 'currentColor', opacity: '0.7' }],
+    ['path', { d: 'M18 18.2h1.4a1.4 1.4 0 0 1 0 2.8H18', fill: 'none', 'stroke-width': '1.5' }],
+    ['path', { d: 'M13.5 6.5c0 1 .7 1.1.7 2M16.5 6.5c0 1 .7 1.1.7 2', fill: 'none', 'stroke-width': '1.5' }],
   ],
   commercial: [
-    ['path', { d: 'M5.5 8h13l-1.2 12H6.7z' }],
-    ['path', { d: 'M9 10V6.5a3 3 0 0 1 6 0V10' }],
+    ['path', { d: 'M5.5 10h21l1 4H4.5z', fill: 'currentColor', opacity: '0.25' }],
+    ['path', { d: 'M5.5 10h21l1 4H4.5z', fill: 'none', 'stroke-width': '1.7' }],
+    ['rect', { x: '6.5', y: '14', width: '19', height: '11', fill: 'currentColor', opacity: '0.12' }],
+    ['path', { d: 'M6.5 14v11h19V14', fill: 'none', 'stroke-width': '1.7' }],
+    ['rect', { x: '9', y: '16.5', width: '6.5', height: '5', rx: '0.6', fill: 'currentColor', opacity: '0.45' }],
+    ['rect', { x: '17.5', y: '16.5', width: '5', height: '8.5', rx: '0.6', fill: 'currentColor', opacity: '0.7' }],
   ],
   custom: [
-    ['path', { d: 'M12 20.5S6 15.4 6 10.8a6 6 0 1 1 12 0C18 15.4 12 20.5 12 20.5z' }],
-    ['circle', { cx: '12', cy: '10.8', r: '2.2' }],
+    ['path', { d: 'M16 26s-7.5-6.2-7.5-12a7.5 7.5 0 1 1 15 0c0 5.8-7.5 12-7.5 12z', fill: 'currentColor', opacity: '0.16' }],
+    ['path', { d: 'M16 26s-7.5-6.2-7.5-12a7.5 7.5 0 1 1 15 0c0 5.8-7.5 12-7.5 12z', fill: 'none', 'stroke-width': '1.8' }],
+    ['circle', { cx: '16', cy: '14', r: '3', fill: 'currentColor', opacity: '0.75' }],
   ],
 };
 
-const PERSON_ICON = [
-  ['circle', { cx: '12', cy: '8', r: '3.2' }],
-  ['path', { d: 'M5.5 19.2c1.2-3.1 3.6-4.7 6.5-4.7s5.3 1.6 6.5 4.7' }],
-];
+function appendPlaceTile(parent, zone, s, zoneColor, { isSelected = false, isAgentHere = false, diorama = false, isNight = false } = {}) {
+  const baseW = diorama ? 56 : 44;
+  const baseH = diorama ? 50 : 40;
+  const w = (isSelected ? baseW + 4 : baseW) * s;
+  const h = (isSelected ? baseH + 4 : baseH) * s;
+  const r = (diorama ? 12 : 10) * s;
 
-function appendLineIcon(parent, elements, { x = 0, y = 0, size = 18, stroke = 'currentColor' } = {}) {
-  const scale = size / 24;
-  const g = svgEl('g', {
-    transform: `translate(${x - size / 2}, ${y - size / 2}) scale(${scale})`,
-    fill: 'none',
-    stroke,
-    'stroke-width': String(1.8 / scale),
+  // Ground plate shadow
+  parent.appendChild(svgEl('rect', {
+    x: -w / 2,
+    y: -h / 2 + 4 * s,
+    width: w,
+    height: h,
+    rx: r,
+    fill: 'var(--ink-primary)',
+    opacity: isAgentHere ? '0.24' : '0.12',
+  }));
+
+  // Main place tile card
+  parent.appendChild(svgEl('rect', {
+    x: -w / 2,
+    y: -h / 2,
+    width: w,
+    height: h,
+    rx: r,
+    fill: isNight ? 'oklch(0.24 0.025 260)' : 'var(--bg-surface)',
+    stroke: zoneColor,
+    'stroke-width': (isSelected ? 3.2 : isAgentHere ? 3.0 : 2.2) * s,
+  }));
+
+  const artSize = (diorama ? 36 : 28) * s;
+  const scale = artSize / 32;
+  const artGroup = svgEl('g', {
+    transform: `translate(${-artSize / 2}, ${-artSize / 2}) scale(${scale})`,
+    color: zoneColor,
+    stroke: zoneColor,
     'stroke-linecap': 'round',
     'stroke-linejoin': 'round',
     style: 'pointer-events: none;',
   });
-  for (const [tag, attrs] of elements) g.appendChild(svgEl(tag, attrs));
-  parent.appendChild(g);
-  return g;
+  const elements = PLACE_TILE_ART[zone] || PLACE_TILE_ART.custom;
+  for (const [tag, attrs] of elements) {
+    const scaledAttrs = { ...attrs };
+    if (scaledAttrs['stroke-width']) {
+      scaledAttrs['stroke-width'] = String(Number(scaledAttrs['stroke-width']) / scale * s);
+    }
+    artGroup.appendChild(svgEl(tag, scaledAttrs));
+  }
+  if (isNight && (zone === 'home' || zone === 'third_place' || zone === 'campus')) {
+    artGroup.appendChild(svgEl('rect', {
+      x: '10',
+      y: '16.5',
+      width: '3.2',
+      height: '3.2',
+      rx: '0.6',
+      fill: 'oklch(0.84 0.16 85)',
+      stroke: 'none',
+    }));
+  }
+  parent.appendChild(artGroup);
 }
 
-function appendAgentBadge(parent, s) {
-  const badge = svgEl('g', {
-    transform: `translate(${15 * s}, ${-15 * s})`,
+function appendAgentPawn(parent, s, agentState = null, diorama = false) {
+  const energy = Number(agentState?.energy ?? 100);
+  const mood = Number(agentState?.mood ?? 100);
+  const isTired = energy < 25 || mood < 25;
+  const ps = diorama ? s * 1.32 : s;
+  const offsetX = diorama ? 26 * s : 16 * s;
+  const offsetY = diorama ? -20 * s : -18 * s;
+
+  const pawn = svgEl('g', {
+    transform: `translate(${offsetX}, ${offsetY})`,
+    'data-agent-pawn': 'true',
     style: 'pointer-events: none;',
   });
-  badge.appendChild(svgEl('circle', {
-    r: 10.5 * s,
+
+  // Ground shadow
+  pawn.appendChild(svgEl('ellipse', {
+    cx: 0,
+    cy: 15 * ps,
+    rx: 11 * ps,
+    ry: 4.5 * ps,
+    fill: 'var(--ink-primary)',
+    opacity: '0.3',
+  }));
+
+  // Outer halo for contrast against both day and night stages
+  pawn.appendChild(svgEl('path', {
+    d: `M ${-10 * ps} ${13 * ps} C ${-10 * ps} ${2 * ps}, ${-7 * ps} ${-2 * ps}, 0 ${-2 * ps} C ${7 * ps} ${-2 * ps}, ${10 * ps} ${2 * ps}, ${10 * ps} ${13 * ps} Z`,
     fill: 'var(--graph-agent)',
     stroke: 'var(--bg-surface)',
-    'stroke-width': 2 * s,
+    'stroke-width': 2.4 * ps,
+    'stroke-linejoin': 'round',
   }));
-  appendLineIcon(badge, PERSON_ICON, { size: 14 * s, stroke: 'var(--ink-on-fill)' });
-  parent.appendChild(badge);
-  return badge;
+
+  // Head
+  pawn.appendChild(svgEl('circle', {
+    cx: 0,
+    cy: -8 * ps,
+    r: 7 * ps,
+    fill: 'var(--graph-agent)',
+    stroke: 'var(--bg-surface)',
+    'stroke-width': 2.4 * ps,
+  }));
+
+  // Subtle state expression (derived strictly from energy/mood)
+  if (isTired) {
+    pawn.appendChild(svgEl('path', {
+      d: `M ${-3.2 * ps} ${-8.5 * ps} L ${-1.2 * ps} ${-8.5 * ps} M ${1.2 * ps} ${-8.5 * ps} L ${3.2 * ps} ${-8.5 * ps}`,
+      stroke: 'var(--ink-on-fill)',
+      'stroke-width': 1.5 * ps,
+      'stroke-linecap': 'round',
+    }));
+  } else {
+    pawn.appendChild(svgEl('circle', { cx: -2.2 * ps, cy: -8.5 * ps, r: 1.15 * ps, fill: 'var(--ink-on-fill)' }));
+    pawn.appendChild(svgEl('circle', { cx: 2.2 * ps, cy: -8.5 * ps, r: 1.15 * ps, fill: 'var(--ink-on-fill)' }));
+  }
+
+  parent.appendChild(pawn);
+  return pawn;
 }
 
 function svgEl(tag, attrs = {}) {
@@ -299,8 +399,11 @@ export function createSpatialGraphViewport(svg, hooks = {}) {
       highlightedEdgeIds = [],
       highlightMode = 'fastest',
       agentNodeId = null,
+      agentState = null,
       agentRouteNodeIds = [],
       agentAnimateMs = 0,
+      diorama = false,
+      timeSlot = 'siang',
       onSelect = null,
       onNodeMove = null,
     } = options;
@@ -314,6 +417,7 @@ export function createSpatialGraphViewport(svg, hooks = {}) {
 
     // Keep visual sizes crisp across all zoom levels (like Google Maps / Figma)
     const s = Math.max(0.65, Math.min(7.5, worldPerScreenPx()));
+    const isNight = timeSlot === 'malam';
 
     const defs = svgEl('defs');
     const marker = svgEl('marker', {
@@ -333,6 +437,28 @@ export function createSpatialGraphViewport(svg, hooks = {}) {
     const edges = worldConfig.world_graph.edges || [];
     const nodeMap = new Map(nodes.map((n) => [n.id, n]));
     const highlighted = new Set(highlightedEdgeIds);
+
+    if (diorama && nodes.length > 0) {
+      const dioramaLayer = svgEl('g', { style: 'pointer-events: none;' });
+      nodes.forEach((n) => {
+        const p = n.ui_position;
+        const padW = (n.zone === 'campus' ? 128 : 96) * s;
+        const padH = (n.zone === 'campus' ? 98 : 80) * s;
+        const padColor = n.zone === 'campus'
+          ? (isNight ? 'oklch(0.36 0.05 155)' : 'oklch(0.88 0.055 155)')
+          : (isNight ? 'oklch(0.26 0.02 260)' : 'var(--bg-surface)');
+        dioramaLayer.appendChild(svgEl('rect', {
+          x: p.x - padW / 2,
+          y: p.y - padH / 2 + 4 * s,
+          width: padW,
+          height: padH,
+          rx: 18 * s,
+          fill: padColor,
+          opacity: isNight ? '0.45' : '0.42',
+        }));
+      });
+      svg.appendChild(dioramaLayer);
+    }
 
     const agentRouteNodes = [];
     for (const id of agentRouteNodeIds) {
@@ -379,6 +505,15 @@ export function createSpatialGraphViewport(svg, hooks = {}) {
         pathAttrs['marker-end'] = `url(#oneway-arrow-${svg.id || 'g'})`;
       }
 
+      const roadbed = diorama ? svgEl('path', {
+        fill: 'none',
+        stroke: isNight ? 'oklch(0.22 0.02 260)' : 'var(--bg-surface)',
+        'stroke-width': 11 * s,
+        'stroke-linecap': 'round',
+        opacity: isNight ? '0.55' : '0.68',
+        style: 'pointer-events: none;',
+      }) : null;
+
       const path = svgEl('path', pathAttrs);
       const hitPath = svgEl('path', {
         fill: 'none',
@@ -404,15 +539,16 @@ export function createSpatialGraphViewport(svg, hooks = {}) {
         });
       }
 
+      if (roadbed) svg.appendChild(roadbed);
       svg.appendChild(path);
       svg.appendChild(hitPath);
       svg.appendChild(labelText);
 
-      edgeVisuals.push({ edge, offset, path, hitPath, labelText });
+      edgeVisuals.push({ edge, offset, roadbed, path, hitPath, labelText });
     });
 
     function updateEdgeGeometry() {
-      edgeVisuals.forEach(({ edge, offset, path, hitPath, labelText }) => {
+      edgeVisuals.forEach(({ edge, offset, roadbed, path, hitPath, labelText }) => {
         const src = nodeMap.get(edge.source);
         const dst = nodeMap.get(edge.target);
         if (!src || !dst) return;
@@ -426,6 +562,7 @@ export function createSpatialGraphViewport(svg, hooks = {}) {
         const cx = (p1.x + p2.x) / 2 + nx * offset;
         const cy = (p1.y + p2.y) / 2 + ny * offset;
         const d = `M ${p1.x} ${p1.y} Q ${cx} ${cy} ${p2.x} ${p2.y}`;
+        if (roadbed) roadbed.setAttribute('d', d);
         path.setAttribute('d', d);
         hitPath.setAttribute('d', d);
 
@@ -455,17 +592,27 @@ export function createSpatialGraphViewport(svg, hooks = {}) {
       });
 
       if (isAgentHere) {
-        g.appendChild(svgEl('circle', {
-          r: 27 * s,
+        const ringW = diorama ? 72 : 58;
+        const ringH = diorama ? 66 : 54;
+        g.appendChild(svgEl('rect', {
+          x: (-ringW / 2) * s,
+          y: (-ringH / 2) * s,
+          width: ringW * s,
+          height: ringH * s,
+          rx: 16 * s,
           fill: 'none',
           stroke: 'var(--graph-agent)',
-          'stroke-width': 2.5 * s,
+          'stroke-width': 2.8 * s,
         }));
       }
 
       if (isConnectSrc) {
-        g.appendChild(svgEl('circle', {
-          r: 26 * s,
+        g.appendChild(svgEl('rect', {
+          x: -28 * s,
+          y: -26 * s,
+          width: 56 * s,
+          height: 52 * s,
+          rx: 13 * s,
           fill: 'none',
           stroke: 'var(--ink-primary)',
           'stroke-width': 2 * s,
@@ -473,28 +620,18 @@ export function createSpatialGraphViewport(svg, hooks = {}) {
         }));
       }
 
-      g.appendChild(svgEl('circle', {
-        r: (isSelected ? 21 : 19) * s,
-        fill: 'var(--bg-surface)',
-        stroke: zoneColor,
-        'stroke-width': (isSelected ? 3.5 : 2.25) * s,
-      }));
+      appendPlaceTile(g, node.zone, s, zoneColor, { isSelected, isAgentHere, diorama, isNight });
 
-      appendLineIcon(g, ZONE_ICONS[node.zone] || ZONE_ICONS.custom, {
-        size: 18 * s,
-        stroke: zoneColor,
-      });
-
-      if (isAgentHere && !willAnimateAgent) appendAgentBadge(g, s);
+      if (isAgentHere && !willAnimateAgent) appendAgentPawn(g, s, agentState, diorama);
 
       const title = svgEl('text', {
-        y: 33 * s,
+        y: (diorama ? 41 : 35) * s,
         'text-anchor': 'middle',
-        fill: 'var(--ink-primary)',
-        'font-size': 11.5 * s,
+        fill: isNight ? 'var(--ink-on-fill)' : 'var(--ink-primary)',
+        'font-size': (diorama ? 12 : 11.5) * s,
         'font-weight': 700,
         'font-family': 'var(--font-sans)',
-        style: `paint-order: stroke; stroke: var(--bg-surface); stroke-width: ${3.5 * s}px;`,
+        style: `paint-order: stroke; stroke: ${isNight ? 'oklch(0.22 0.025 260)' : 'var(--bg-surface)'}; stroke-width: ${3.5 * s}px;`,
       });
       const displayLabel = node.label || node.id;
       title.textContent = isHome ? `${displayLabel} (Home)` : displayLabel;
@@ -511,13 +648,13 @@ export function createSpatialGraphViewport(svg, hooks = {}) {
 
       if (caps) {
         const sub = svgEl('text', {
-          y: 46 * s,
+          y: (diorama ? 54 : 48) * s,
           'text-anchor': 'middle',
-          fill: 'var(--ink-muted)',
+          fill: isNight ? 'oklch(0.80 0.01 260)' : 'var(--ink-muted)',
           'font-size': 9.5 * s,
           'font-weight': 600,
           'font-family': 'var(--font-sans)',
-          style: `paint-order: stroke; stroke: var(--bg-surface); stroke-width: ${2.5 * s}px;`,
+          style: `paint-order: stroke; stroke: ${isNight ? 'oklch(0.22 0.025 260)' : 'var(--bg-surface)'}; stroke-width: ${2.5 * s}px;`,
         });
         sub.textContent = caps;
         g.appendChild(sub);
@@ -579,9 +716,8 @@ export function createSpatialGraphViewport(svg, hooks = {}) {
 
     if (willAnimateAgent) {
       const token = svgEl('g', { style: 'pointer-events: none;' });
-      const badge = appendAgentBadge(token, s);
-      // Badge authored around its own origin; token group carries world position.
-      badge.setAttribute('transform', `translate(${15 * s}, ${-15 * s})`);
+      const pawn = appendAgentPawn(token, s, agentState, diorama);
+      pawn.setAttribute('transform', `translate(${(diorama ? 26 : 16) * s}, ${(diorama ? -20 : -18) * s})`);
       svg.appendChild(token);
       const points = agentRouteNodes.map((n) => n.ui_position);
       const segments = [];
