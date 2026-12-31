@@ -29,6 +29,17 @@
               <button id="btn-sim-reset" class="btn btn-sm" type="button">Reset</button>
             </div>
           </div>
+          <div class="sim-hud">
+            <div class="sim-hud-row">
+              <span id="sim-hud-text" class="sim-hud-text num">Hari 1/30 · Step 0/150</span>
+              <span id="sim-hud-reward" class="sim-hud-reward num">Reward kumulatif: -</span>
+            </div>
+            <div id="sim-progress-bar" class="progress-track sim-progress-track" role="progressbar" aria-label="Progres episode 30 hari"
+                 aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div id="sim-progress-fill" class="progress-fill" style="width: 0%"></div>
+            </div>
+            <p id="sim-latest-event" class="sim-latest-event" aria-live="polite">Belum ada langkah dijalankan.</p>
+          </div>
           <div class="graph-stage" style="height: 440px;">
             <svg id="sim-graph-svg" class="graph-svg" viewBox="0 0 820 440"></svg>
             <div class="map-zoom-controls" aria-label="Kontrol Zoom Peta Simulasi">
@@ -47,6 +58,16 @@
               <div id="sim-scale-line" class="scale-bar-line" style="width: 100px;"></div>
               <span id="sim-scale-label">1 km</span>
             </div>
+          </div>
+        </div>
+
+        <div id="sim-result-card" class="panel sim-result-card" hidden>
+          <div class="panel-head">
+            <h2>Hasil Episode</h2>
+            <span id="sim-result-reason" class="sim-result-reason"></span>
+          </div>
+          <div class="panel-body">
+            <div id="sim-result-metrics" class="metric-strip"></div>
           </div>
         </div>
 
@@ -107,6 +128,7 @@
             <button id="btn-sim-step" class="btn btn-sm btn-primary" type="button">Jalankan Step</button>
           </div>
           <div class="panel-body stack-col" style="gap: 8px;" id="sim-action-form"></div>
+          <p class="hint-inline sim-action-note">Opsi terkunci mengikuti action mask env (jadwal, saldo, dapur, energi, dan gerbang kondisi lain). Di mode auto, kartu ini berfungsi sebagai inspeksi pilihan yang valid.</p>
         </div>
       </div>
     </div>

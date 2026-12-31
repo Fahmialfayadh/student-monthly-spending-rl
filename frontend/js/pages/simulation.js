@@ -25,11 +25,77 @@ export function initSimulationPage(root) {
   const stepBtn = root.querySelector('#btn-sim-step');
   const autoStepBtn = root.querySelector('#btn-sim-autostep');
   const playBtn = root.querySelector('#btn-sim-play');
+  const hudText = root.querySelector('#sim-hud-text');
+  const hudReward = root.querySelector('#sim-hud-reward');
+  const progressBar = root.querySelector('#sim-progress-bar');
+  const progressFill = root.querySelector('#sim-progress-fill');
+  const latestEventEl = root.querySelector('#sim-latest-event');
+  const resultCard = root.querySelector('#sim-result-card');
+  const resultReason = root.querySelector('#sim-result-reason');
+  const resultMetrics = root.querySelector('#sim-result-metrics');
 
   let playRunning = false;
   let playTimeout = null;
   let isStepping = false;
   let lastConfigRef = null;
+  let lastNodeId = null;
+  const selectedActions = {};
+
+  const METER_ICONS = {
+    energy: '<svg class="meter-icon" width="15" height="15" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M10 2 4 10h3.5L6.5 16 13.5 8H10z"/></svg>',
+    hunger: '<svg class="meter-icon" width="15" height="15" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2.5 11h13c-.5 3-3 5-6.5 5s-6-2-6.5-5z"/><path d="M6 3c0 1 .8 1.2.8 2.2M9.5 3c0 1 .8 1.2.8 2.2M13 3c0 1 .8 1.2.8 2.2"/></svg>',
+    mood: '<svg class="meter-icon" width="15" height="15" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="6.5"/><path d="M6 11.5c.8 1 1.8 1.5 3 1.5s2.2-.5 3-1.5"/><path d="M6.3 7.2h.01M11.7 7.2h.01"/></svg>',
+    stress: '<svg class="meter-icon" width="15" height="15" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 10h2.8l1.7-4.5 3 8 2-4.5h4.5"/></svg>',
+    craving: '<svg class="meter-icon" width="15" height="15" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7h8.5v4a3.5 3.5 0 0 1-3.5 3.5h-1.5A3.5 3.5 0 0 1 3.5 11z"/><path d="M12 8h1.3a1.9 1.9 0 0 1 0 3.8H12"/><path d="M6.2 2.4c0 .9.7 1 .7 1.9M9.6 2.4c0 .9.7 1 .7 1.9"/></svg>',
+  };
+
+  function formatStepEventTags(ev = {}) {
+    const tags = [];
+    if (ev.is_raining) tags.push('Hujan');
+    if (ev.new_daily_task_added) tags.push('Tugas harian baru');
+    if (ev.forced_rest_due_to_mood_burnout) tags.push('Istirahat paksa (mood)');
+    if (ev.campus_activity_cancelled_insufficient_funds || ev.activity_cancelled_insufficient_funds) tags.push('Aktivitas batal (saldo rendah)');
+    if (ev.transit_minimarket_impulse) tags.push('Impuls minimarket (transit)');
+    if (ev.node_minimarket_impulse) tags.push('Impuls minimarket');
+    if ('cafe_spend_idr' in ev) {
+      const cafeTotal = Number(ev.cafe_spend_idr || 0) + Number(ev.cafe_transport_idr || 0);
+      tags.push(`Jajan kafe ${formatIdr(cafeTotal)}`);
+    }
+    if (ev.purchased_groceries?.length) tags.push(`Belanja: ${ev.purchased_groceries.join(', ')}`);
+    if (ev.meal_prep_created_signature) tags.push(`Meal prep ${ev.meal_prep_created_signature}x${ev.meal_prep_portions_created ?? 0}`);
+    if (ev.ate_fresh_from_meal_prep) tags.push('Makan meal prep segar');
+    if (ev.packed_bekal_signature) tags.push(`Bekal ${ev.packed_bekal_signature}`);
+    if (ev.ate_bekal_outside || ev.ate_bekal_at_campus) tags.push('Makan bekal di luar');
+    if (ev.morning_heavy_cooking) tags.push('Masak berat pagi hari');
+    if (Number(ev.boredom_mood_penalty || 0) < 0) tags.push(`Jenuh makanan (${Number(ev.boredom_mood_penalty).toFixed(1)})`);
+    if (ev.skipped_meal_while_hungry) tags.push('Lewat makan saat lapar');
+    if (ev.missed_scheduled_class) tags.push('Kelas terlewat');
+    if (ev.night_cramming) tags.push('Belajar malam');
+    if (ev.distracted_by_craving) tags.push('Terganggu craving kafe');
+    if (ev.starvation_active) tags.push('Kelaparan');
+    if (ev.mood_burnout_penalty_applied) tags.push('Mood burnout');
+    if (ev.stress_burnout_penalty_applied) tags.push('Stres burnout');
+    if (ev.low_attendance_penalty_applied) tags.push('Penalti kehadiran rendah');
+    if (Number(ev.spoiled_units || 0) > 0) tags.push(`${ev.spoiled_units} bahan busuk`);
+    return tags;
+  }
+
+  function buildAgentRouteNodeIds(sess) {
+    const currentNodeId = sess?.graph_state?.current_node_id;
+    if (!currentNodeId || currentNodeId === lastNodeId) return [];
+    const edgeIds = sess?.info?.step_events?.traversed_edges || [];
+    const edgesById = new Map((appState.worldConfig?.world_graph?.edges || []).map((e) => [e.id, e]));
+    const route = [lastNodeId];
+    let cursor = lastNodeId;
+    for (const edgeId of edgeIds) {
+      const edge = edgesById.get(edgeId);
+      if (!edge) continue;
+      if (edge.source === cursor) { route.push(edge.target); cursor = edge.target; }
+      else if (edge.target === cursor) { route.push(edge.source); cursor = edge.source; }
+    }
+    if (cursor !== currentNodeId) route.push(currentNodeId);
+    return route.filter((id, idx) => idx === 0 || id !== route[idx - 1]);
+  }
 
   const viewport = createSpatialGraphViewport(svg, {
     onCameraChange: ({ widthPx, label }) => {
@@ -52,15 +118,13 @@ export function initSimulationPage(root) {
   }
 
   function updateContextualActionVisibility(sess) {
-    const actSel = actionFormEl.querySelector('#sim-act-activity');
-    const mealSel = actionFormEl.querySelector('#sim-act-meal_mode');
     const cookWrap = actionFormEl.querySelector('#wrap-act-cook_combo');
     const bekalWrap = actionFormEl.querySelector('#wrap-act-bring_bekal');
     const grocWrap = actionFormEl.querySelector('#wrap-act-grocery_bundle');
-    if (!actSel || !mealSel) return;
+    if (!cookWrap && !bekalWrap && !grocWrap) return;
 
-    const mealIdx = Number(mealSel.value);
-    const actIdx = Number(actSel.value);
+    const mealIdx = Number(selectedActions.meal_mode ?? 0);
+    const actIdx = Number(selectedActions.activity ?? 0);
     const actSpec = (appState.worldConfig?.activities || [])[actIdx];
     const handler = actSpec?.handler || '';
 
@@ -111,38 +175,56 @@ export function initSimulationPage(root) {
     pantryVal.textContent = formatIdr(obs.pantry_inventory_value_idr ?? 0);
 
     const meterDefs = [
-      ['Energi', obs.energy ?? 0],
-      ['Lapar', obs.hunger ?? 0],
-      ['Mood', obs.mood ?? 0],
-      ['Stres', obs.academic_stress ?? 0],
-      ['Jenuh', obs.cafe_craving ?? 0],
+      ['Energi', obs.energy ?? 0, METER_ICONS.energy, (v) => v < 25],
+      ['Lapar', obs.hunger ?? 0, METER_ICONS.hunger, (v) => v > 75],
+      ['Mood', obs.mood ?? 0, METER_ICONS.mood, (v) => v < 25],
+      ['Stres', obs.academic_stress ?? 0, METER_ICONS.stress, (v) => v > 75],
+      ['Jenuh', obs.cafe_craving ?? 0, METER_ICONS.craving, (v) => v > 75],
     ];
-    metersEl.innerHTML = meterDefs.map(([label, val]) => `
-      <div class="meter-row">
-        <span>${label}</span>
-        <div class="meter-track"><div class="meter-fill" style="width: ${Math.max(0, Math.min(100, val))}%"></div></div>
-        <span class="num" style="text-align: right;">${val.toFixed(1)}</span>
-      </div>
-    `).join('');
+    metersEl.innerHTML = meterDefs.map(([label, val, icon, isCritical]) => {
+      const clamped = Math.max(0, Math.min(100, Number(val) || 0));
+      const onCount = Math.round(clamped / 10);
+      const segments = Array.from({ length: 10 }, (_, i) => `<span class="meter-seg${i < onCount ? ' is-on' : ''}"></span>`).join('');
+      return `
+      <div class="meter-row${isCritical(clamped) ? ' is-critical' : ''}" role="progressbar" aria-label="${label}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(clamped)}">
+        <span class="meter-label">${icon}${label}</span>
+        <div class="meter-segments">${segments}</div>
+        <span class="num" style="text-align: right;">${clamped.toFixed(1)}</span>
+      </div>`;
+    }).join('');
 
     const sp = gs.spending_by_category_idr || sess.info?.spending_by_category_idr || {};
+    const spendingTotal = ['transport', 'grocery', 'external_food', 'cafe', 'minimarket_impulse']
+      .reduce((sum, key) => sum + Number(sp[key] || 0), 0);
     spendingStrip.innerHTML = `
       <div class="kv-panel-head">Pengeluaran Episode Berjalan</div>
       <div class="kv-row"><span class="kv-key">Transportasi</span><span class="kv-val">${formatIdr(sp.transport)}</span></div>
       <div class="kv-row"><span class="kv-key">Belanja Dapur</span><span class="kv-val">${formatIdr(sp.grocery)}</span></div>
       <div class="kv-row"><span class="kv-key">Makan Luar</span><span class="kv-val">${formatIdr(sp.external_food)}</span></div>
       <div class="kv-row"><span class="kv-key">Kafe &amp; Impulsif</span><span class="kv-val">${formatIdr((sp.cafe || 0) + (sp.minimarket_impulse || 0))}</span></div>
+      <div class="kv-row kv-total"><span class="kv-key">Total</span><span class="kv-val">${formatIdr(spendingTotal)}</span></div>
     `;
 
     const pantry = gs.pantry || {};
     const ingsCfg = appState.worldConfig?.pantry_and_cooking?.ingredients || {};
-    const pantryItems = Object.entries(pantry)
-      .filter(([k]) => k !== 'meal_prep' && k !== 'packed_lunch')
-      .map(([k, qty]) => `${escapeHtml(ingsCfg[k]?.label || k)} ${qty}`)
-      .join(' · ');
+    const readyLabels = { meal_prep: 'Meal Prep', packed_lunch: 'Bekal' };
+    const pantrySlots = Object.entries(pantry)
+      .map(([k, qty]) => ({
+        label: readyLabels[k] || ingsCfg[k]?.label || k,
+        qty: Number(qty || 0),
+        isReadyMeal: Boolean(readyLabels[k]),
+      }))
+      .filter((slot) => slot.qty > 0 || slot.isReadyMeal);
+    const slotsHtml = pantrySlots.length
+      ? pantrySlots.map((slot) => `
+          <div class="inventory-slot${slot.qty > 0 ? '' : ' is-empty'}" title="${escapeHtml(slot.label)}">
+            <span class="inventory-slot-qty num">${slot.qty}</span>
+            <span class="inventory-slot-label">${escapeHtml(slot.label)}</span>
+          </div>`).join('')
+      : '<div class="inventory-slot is-empty"><span class="inventory-slot-label">Dapur kosong</span></div>';
     pantryStrip.innerHTML = `
-      <div class="kv-row"><span class="kv-key">Bahan Dapur</span><span class="kv-val">${pantryItems || '-'}</span></div>
-      <div class="kv-row"><span class="kv-key">Siap Santap</span><span class="kv-val">Meal Prep ${pantry.meal_prep ?? 0} · Bekal ${pantry.packed_lunch ?? 0}</span></div>
+      <div class="kv-panel-head">Inventori Dapur</div>
+      <div class="inventory-grid">${slotsHtml}</div>
     `;
 
     const headMeta = [
@@ -153,35 +235,100 @@ export function initSimulationPage(root) {
       ['bring_bekal', 'Bawa Bekal'],
       ['grocery_bundle', 'Paket Belanja'],
     ];
+    headMeta.forEach(([h]) => {
+      const masks = sess.action_masks?.[h] || [];
+      const firstValid = masks.findIndex(Boolean);
+      if (firstValid >= 0 && (!masks[selectedActions[h]] || selectedActions[h] === undefined)) {
+        selectedActions[h] = firstValid;
+      } else if (selectedActions[h] === undefined) {
+        selectedActions[h] = 0;
+      }
+    });
     actionFormEl.innerHTML = headMeta.map(([h, label]) => {
       const labels = sess.action_labels?.[h] || [];
       const masks = sess.action_masks?.[h] || [];
       return `
-        <div class="field-group" id="wrap-act-${h}">
+        <div class="field-group action-card-group" id="wrap-act-${h}">
           <label>${label}</label>
-          <select id="sim-act-${h}" class="control-select" ${done ? 'disabled' : ''}>
-            ${labels.map((lbl, idx) => `<option value="${idx}" ${masks[idx] ? '' : 'disabled'}>${escapeHtml(lbl)}${masks[idx] ? '' : ' (terkunci)'}</option>`).join('')}
-          </select>
+          <div class="action-card-row" role="group" aria-label="${label}">
+            ${labels.map((lbl, idx) => {
+              const allowed = Boolean(masks[idx]);
+              const isSelected = selectedActions[h] === idx;
+              return `<button type="button" class="action-card${isSelected ? ' is-selected' : ''}" data-action-head="${h}" data-action-index="${idx}" ${allowed && !done ? '' : 'disabled'} aria-pressed="${isSelected}">${allowed ? '' : '<span class="action-card-lock" aria-hidden="true">Terkunci</span>'}${escapeHtml(lbl)}</button>`;
+            }).join('')}
+          </div>
         </div>
       `;
     }).join('');
-    headMeta.forEach(([h]) => {
-      const sel = actionFormEl.querySelector(`#sim-act-${h}`);
-      const masks = sess.action_masks?.[h] || [];
-      const firstValid = masks.findIndex(Boolean);
-      if (sel && firstValid >= 0) sel.value = String(firstValid);
-      if (sel && (h === 'activity' || h === 'meal_mode')) {
-        sel.addEventListener('change', () => updateContextualActionVisibility(sess));
-      }
+    actionFormEl.querySelectorAll('.action-card').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const h = btn.dataset.actionHead;
+        selectedActions[h] = Number(btn.dataset.actionIndex);
+        actionFormEl.querySelectorAll(`.action-card[data-action-head="${h}"]`).forEach((other) => {
+          const isSelected = other === btn;
+          other.classList.toggle('is-selected', isSelected);
+          other.setAttribute('aria-pressed', String(isSelected));
+        });
+        if (h === 'activity' || h === 'meal_mode') updateContextualActionVisibility(sess);
+      });
     });
     updateContextualActionVisibility(sess);
 
+    const totalSteps = Number(gs.total_steps ?? 150) || 150;
+    const currentStep = Number(gs.current_step ?? 0) || 0;
+    const stepPct = Math.round(Math.min(100, Math.max(0, (currentStep / totalSteps) * 100)));
+    if (hudText) hudText.textContent = `Hari ${gs.current_day ?? 1}/30 · Step ${currentStep}/${totalSteps}`;
+    if (progressFill) progressFill.style.width = `${stepPct}%`;
+    if (progressBar) progressBar.setAttribute('aria-valuenow', String(stepPct));
+    const cumulativeReward = appState.simLogs.reduce((sum, row) => sum + Number(row.reward || 0), 0);
+    if (hudReward) {
+      hudReward.textContent = appState.simLogs.length
+        ? `Reward kumulatif: ${cumulativeReward.toFixed(2)}`
+        : 'Reward kumulatif: -';
+    }
+
+    const lastLog = appState.simLogs[appState.simLogs.length - 1];
+    if (latestEventEl) {
+      if (lastLog) {
+        const tagText = lastLog.tags?.length ? ` · ${lastLog.tags.join(' · ')}` : '';
+        latestEventEl.textContent = `Step ${lastLog.step} · ${lastLog.time} · ${lastLog.location} — ${lastLog.activity} · reward ${lastLog.reward.toFixed(2)}${tagText}`;
+      } else {
+        latestEventEl.textContent = 'Belum ada langkah dijalankan.';
+      }
+    }
+
+    if (resultCard) {
+      resultCard.hidden = !done;
+      if (done) {
+        if (resultReason) resultReason.textContent = termReason || (sess.truncated ? 'truncated' : 'terminated');
+        if (resultMetrics) {
+          const metrics = [
+            ['Saldo Akhir', formatIdr(obs.balance_idr ?? 0)],
+            ['Kehadiran', `${((obs.attendance_rate_so_far ?? 1) * 100).toFixed(0)}%`],
+            ['Total Reward', appState.simLogs.length ? cumulativeReward.toFixed(2) : '-'],
+            ['Total Belanja', formatIdr(spendingTotal)],
+            ['Step Terakhir', `${currentStep}/${totalSteps}`],
+            ['Lokasi Akhir', gs.current_node_label || gs.current_node_id || '-'],
+          ];
+          resultMetrics.innerHTML = metrics.map(([label, val]) => `
+            <div class="metric-box">
+              <div class="metric-box-label">${label}</div>
+              <div class="metric-box-value num">${escapeHtml(String(val))}</div>
+            </div>`).join('');
+        }
+      }
+    }
+
     const lastEdges = sess.info?.step_events?.traversed_edges || [];
+    const agentRouteNodeIds = buildAgentRouteNodeIds(sess);
     viewport.render(appState.worldConfig, {
       interactive: false,
       agentNodeId: gs.current_node_id,
+      agentRouteNodeIds,
+      agentAnimateMs: agentRouteNodeIds.length >= 2 ? 260 : 0,
       highlightedEdgeIds: lastEdges,
     });
+    lastNodeId = gs.current_node_id || lastNodeId;
     if (lastConfigRef !== appState.worldConfig) {
       lastConfigRef = appState.worldConfig;
       requestAnimationFrame(() => viewport.fitToNodes(appState.worldConfig));
@@ -192,11 +339,11 @@ export function initSimulationPage(root) {
         <td class="num">${row.step}</td>
         <td>${escapeHtml(row.time)}</td>
         <td>${escapeHtml(row.location)}</td>
-        <td>${escapeHtml(row.activity)}</td>
+        <td>${escapeHtml(row.activity)}${row.tags?.length ? `<br><span class="event-tags">${row.tags.map((t) => `<span class="event-tag">${escapeHtml(t)}</span>`).join('')}</span>` : ''}</td>
         <td class="code-id">${escapeHtml(row.route)}</td>
         <td>${escapeHtml(row.meal)}</td>
         <td class="num">${formatIdr(row.balance)}</td>
-        <td class="num">${row.reward.toFixed(2)}</td>
+        <td class="num ${row.reward >= 0 ? 'reward-pos' : 'reward-neg'}">${row.reward.toFixed(2)}</td>
       </tr>
     `).join('');
   }
@@ -214,6 +361,7 @@ export function initSimulationPage(root) {
       meal: ev.executed_meal_mode || 'skip',
       balance: snap.observation?.balance_idr ?? 0,
       reward: snap.reward ?? 0,
+      tags: formatStepEventTags(ev),
     });
   }
 
@@ -227,6 +375,8 @@ export function initSimulationPage(root) {
     appState.simSession = sess;
     appState.simStale = false;
     appState.simLogs = [];
+    lastNodeId = sess.graph_state?.current_node_id || null;
+    Object.keys(selectedActions).forEach((h) => delete selectedActions[h]);
     renderSession();
   }
 
@@ -285,7 +435,7 @@ export function initSimulationPage(root) {
     try {
       await ensureSession();
       const heads = ['activity', 'route', 'meal_mode', 'cook_combo', 'bring_bekal', 'grocery_bundle'];
-      const action = heads.map((h) => Number(actionFormEl.querySelector(`#sim-act-${h}`).value));
+      const action = heads.map((h) => Number(selectedActions[h] ?? 0));
       const snap = await api.stepSimSession(appState.simSession.session_id, action);
       appState.simSession = snap;
       pushLog(snap);
