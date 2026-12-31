@@ -29,6 +29,7 @@ export function initSimulationPage(root) {
   const logDrawer = root.querySelector('#sim-log-drawer');
   const setupCloseBtn = root.querySelector('#btn-sim-setup-close');
   const quickResetBtn = root.querySelector('#btn-sim-quick-reset');
+  const resultRewindBtn = root.querySelector('#btn-sim-result-rewind');
   const resultResetBtn = root.querySelector('#btn-sim-result-reset');
   const metersEl = root.querySelector('#sim-meters');
   const actionFormEl = root.querySelector('#sim-action-form');
@@ -37,6 +38,7 @@ export function initSimulationPage(root) {
   const runSel = root.querySelector('#sim-run-select');
   const ckptSel = root.querySelector('#sim-ckpt-select');
   const stepBtn = root.querySelector('#btn-sim-step');
+  const rewindBtn = root.querySelector('#btn-sim-rewind');
   const nextStepBtn = root.querySelector('#btn-sim-next-step');
   const playBtn = root.querySelector('#btn-sim-play');
   const returnModelBtn = root.querySelector('#btn-sim-return-model');
@@ -74,6 +76,9 @@ export function initSimulationPage(root) {
   let lastConfigRef = null;
   let lastNodeId = null;
   let lastSpendingSnapshot = null;
+  let currentSeed = 42;
+  let simHistory = [];
+  let historyIndex = -1;
   let debugHeuristic = false;
   let playSpeedFactor = 1;
   let compatibleRunsCount = 0;
@@ -294,6 +299,7 @@ export function initSimulationPage(root) {
     if (commandBar) commandBar.dataset.mode = mode;
 
     const currentStep = Number(appState.simSession?.graph_state?.current_step ?? 0);
+    const isRewound = historyIndex >= 0 && historyIndex < simHistory.length - 1;
     let execState = 'ready';
     let execLabel = 'Siap';
     if (hasErrorState) {
@@ -304,7 +310,10 @@ export function initSimulationPage(root) {
       execLabel = 'Selesai';
     } else if (playRunning) {
       execState = 'running';
-      execLabel = 'Berjalan';
+      execLabel = isRewound ? 'Replay' : 'Berjalan';
+    } else if (isRewound) {
+      execState = 'rewind';
+      execLabel = 'Rewind';
     } else if (currentStep > 0) {
       execState = 'paused';
       execLabel = 'Dijeda';
@@ -316,7 +325,7 @@ export function initSimulationPage(root) {
 
     if (playRunning) {
       playBtn.textContent = '⏸ Jeda';
-    } else if (currentStep > 0 && !episodeDone) {
+    } else if ((currentStep > 0 || isRewound) && !episodeDone) {
       playBtn.textContent = debugHeuristic ? '▶ Lanjut Heuristik' : '▶ Lanjut Play';
     } else {
       playBtn.textContent = debugHeuristic ? '▶ Jalankan Heuristik (Debug)' : '▶ Jalankan Model';
@@ -329,9 +338,17 @@ export function initSimulationPage(root) {
 
   function refreshDockAvailability() {
     const modelUnavailable = !debugHeuristic && compatibleRunsCount === 0;
-    playBtn.disabled = episodeDone || manualMode || modelUnavailable;
+    const canReplayForward = historyIndex >= 0 && historyIndex < simHistory.length - 1;
+    const canRewind = historyIndex > 0 && !playRunning && !isStepping;
+    playBtn.disabled = episodeDone || manualMode || (!canReplayForward && modelUnavailable);
+    if (rewindBtn) {
+      rewindBtn.disabled = !canRewind;
+    }
+    if (resultRewindBtn) {
+      resultRewindBtn.disabled = !canRewind;
+    }
     if (nextStepBtn) {
-      nextStepBtn.disabled = episodeDone || playRunning || isStepping || (!manualMode && modelUnavailable);
+      nextStepBtn.disabled = episodeDone || playRunning || isStepping || (!manualMode && !canReplayForward && modelUnavailable);
       nextStepBtn.textContent = manualMode ? '⏭ Next Step (Manual)' : '⏭ Next Step';
     }
     stepBtn.disabled = episodeDone || playRunning || isStepping;
@@ -452,7 +469,7 @@ export function initSimulationPage(root) {
     if (bekalWrap) bekalWrap.hidden = !bekalAllowed;
   }
 
-  function renderSession() {
+  function renderSession({ animateAgent = true } = {}) {
     hideStageError();
     staleBanner.hidden = !appState.simStale;
     const sess = appState.simSession;
@@ -765,7 +782,9 @@ export function initSimulationPage(root) {
       agentNodeId: gs.current_node_id,
       agentState: { energy: obs.energy, mood: obs.mood },
       agentRouteNodeIds,
-      agentAnimateMs: agentRouteNodeIds.length >= 2 ? Math.min(260, Math.round(260 / playSpeedFactor)) : 0,
+      agentAnimateMs: animateAgent && agentRouteNodeIds.length >= 2
+        ? Math.min(850, Math.round(260 / playSpeedFactor))
+        : 0,
       highlightedEdgeIds: lastEdges,
     });
     lastNodeId = gs.current_node_id || lastNodeId;
@@ -803,7 +822,7 @@ export function initSimulationPage(root) {
     };
     lastSpendingSnapshot = { ...sp };
     const actSpec = (appState.worldConfig?.activities || []).find((a) => a.id === ev.executed_activity);
-    appState.simLogs.push({
+    const entry = {
       step: gs.current_step ?? 0,
       time: `Hari ${gs.current_day ?? 1} · ${humanSlotName(gs.time_slot_name)}`,
       location: gs.current_node_label || gs.current_node_id || '-',
@@ -814,7 +833,58 @@ export function initSimulationPage(root) {
       reward: snap.reward ?? 0,
       stepCost,
       tags: formatStepEventTags(ev),
+    };
+    appState.simLogs.push(entry);
+    return entry;
+  }
+
+  function recordNewStep(snap) {
+    const logEntry = pushLog(snap);
+    simHistory.push({
+      snap,
+      logEntry,
+      actionTaken: Array.isArray(snap.action_taken) ? [...snap.action_taken] : null,
     });
+    historyIndex = simHistory.length - 1;
+    appState.simSession = snap;
+  }
+
+  function applyHistoryFrame(targetIndex, { animateAgent = false } = {}) {
+    if (simHistory.length === 0) return;
+    const clamped = Math.max(0, Math.min(simHistory.length - 1, targetIndex));
+    const prevNodeId = clamped > 0
+      ? (simHistory[clamped - 1]?.snap?.graph_state?.current_node_id || null)
+      : (simHistory[0]?.snap?.graph_state?.current_node_id || null);
+    historyIndex = clamped;
+    const frame = simHistory[historyIndex];
+    appState.simSession = frame.snap;
+    appState.simLogs = simHistory.slice(1, historyIndex + 1).map((h) => h.logEntry).filter(Boolean);
+    lastSpendingSnapshot = { ...(frame.snap?.graph_state?.spending_by_category_idr || {}) };
+    lastNodeId = animateAgent ? prevNodeId : (frame.snap?.graph_state?.current_node_id || null);
+    renderSession({ animateAgent });
+  }
+
+  async function syncBackendToHistoryIndex() {
+    if (historyIndex < 0 || historyIndex >= simHistory.length - 1) return;
+    const sid = appState.simSession?.session_id || simHistory[0]?.snap?.session_id;
+    if (!sid) return;
+    let latest = await api.resetSimSession(sid, currentSeed);
+    for (let i = 1; i <= historyIndex; i += 1) {
+      const act = simHistory[i]?.actionTaken;
+      if (!Array.isArray(act)) break;
+      latest = await api.stepSimSession(sid, act);
+    }
+    simHistory = simHistory.slice(0, historyIndex + 1);
+    simHistory[historyIndex] = { ...simHistory[historyIndex], snap: latest };
+    appState.simSession = latest;
+    lastSpendingSnapshot = { ...(latest.graph_state?.spending_by_category_idr || {}) };
+  }
+
+  function rewindOneStep() {
+    if (isStepping || historyIndex <= 0) return;
+    stopPlay();
+    applyHistoryFrame(historyIndex - 1, { animateAgent: false });
+    refreshDockAvailability();
   }
 
   async function rebuildSession() {
@@ -822,15 +892,17 @@ export function initSimulationPage(root) {
     if (appState.simSession?.session_id) {
       api.deleteSimSession(appState.simSession.session_id).catch(() => {});
     }
-    const seed = Math.max(0, Math.round(Number(seedInput.value || 42)));
-    const sess = await api.createSimSession({ config: appState.worldConfig, seed });
+    currentSeed = Math.max(0, Math.round(Number(seedInput.value || 42)));
+    const sess = await api.createSimSession({ config: appState.worldConfig, seed: currentSeed });
     appState.simSession = sess;
     appState.simStale = false;
     appState.simLogs = [];
+    simHistory = [{ snap: sess, logEntry: null, actionTaken: null }];
+    historyIndex = 0;
     lastNodeId = sess.graph_state?.current_node_id || null;
     lastSpendingSnapshot = { ...(sess.graph_state?.spending_by_category_idr || {}) };
     Object.keys(selectedActions).forEach((h) => delete selectedActions[h]);
-    renderSession();
+    renderSession({ animateAgent: false });
   }
 
   async function ensureSession() {
@@ -845,6 +917,11 @@ export function initSimulationPage(root) {
     refreshDockAvailability();
     try {
       await ensureSession();
+      if (historyIndex >= 0 && historyIndex < simHistory.length - 1) {
+        applyHistoryFrame(historyIndex + 1, { animateAgent: true });
+        if (appState.simSession?.terminated || appState.simSession?.truncated) stopPlay();
+        return;
+      }
       if (appState.simSession.terminated || appState.simSession.truncated) {
         stopPlay();
         return;
@@ -853,9 +930,8 @@ export function initSimulationPage(root) {
         ? { mode: 'heuristic' }
         : { mode: 'model', run_id: runSel.value, checkpoint: ckptSel.value, deterministic: true };
       const snap = await api.autoStepSimSession(appState.simSession.session_id, payload);
-      appState.simSession = snap;
-      pushLog(snap);
-      renderSession();
+      recordNewStep(snap);
+      renderSession({ animateAgent: true });
       if (snap.terminated || snap.truncated) stopPlay();
     } finally {
       isStepping = false;
@@ -865,7 +941,12 @@ export function initSimulationPage(root) {
 
   function scheduleNextPlayStep() {
     if (!playRunning) return;
+    if (playTimeout) {
+      clearTimeout(playTimeout);
+      playTimeout = null;
+    }
     playTimeout = setTimeout(async () => {
+      playTimeout = null;
       if (!playRunning) return;
       try {
         await doAutoStep();
@@ -885,6 +966,9 @@ export function initSimulationPage(root) {
         other.classList.toggle('is-active', isActive);
         other.setAttribute('aria-pressed', String(isActive));
       });
+      if (playRunning && !isStepping) {
+        scheduleNextPlayStep();
+      }
     });
   });
 
@@ -897,18 +981,28 @@ export function initSimulationPage(root) {
     refreshDockAvailability();
     try {
       await ensureSession();
+      if (historyIndex >= 0 && historyIndex < simHistory.length - 1) {
+        await syncBackendToHistoryIndex();
+      }
       if (appState.simSession.terminated || appState.simSession.truncated) return;
       const heads = ['activity', 'route', 'meal_mode', 'cook_combo', 'bring_bekal', 'grocery_bundle'];
       const action = heads.map((h) => Number(selectedActions[h] ?? 0));
       const snap = await api.stepSimSession(appState.simSession.session_id, action);
-      appState.simSession = snap;
-      pushLog(snap);
-      renderSession();
+      recordNewStep(snap);
+      renderSession({ animateAgent: true });
     } finally {
       isStepping = false;
       refreshDockAvailability();
     }
   }
+
+  rewindBtn?.addEventListener('click', () => {
+    rewindOneStep();
+  });
+
+  resultRewindBtn?.addEventListener('click', () => {
+    rewindOneStep();
+  });
 
   stepBtn.addEventListener('click', () => {
     executeSingleManualStep().catch((err) => showToast(`Step manual gagal: ${err.message}`, 4500));

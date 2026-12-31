@@ -151,6 +151,7 @@
                 </div>
                 <div id="sim-result-metrics" class="metric-strip sim-result-metrics"></div>
                 <div class="sim-result-actions">
+                  <button id="btn-sim-result-rewind" class="btn" type="button">⏮ Rewind Step</button>
                   <button id="btn-sim-result-reset" class="btn btn-primary" type="button">Reset Episode</button>
                 </div>
               </div>
@@ -161,9 +162,11 @@
         <footer class="sim-command-bar" data-mode="model">
           <div class="sim-dock-row">
             <button id="btn-sim-play" class="btn btn-primary sim-cta-play" type="button" disabled>▶ Jalankan Model</button>
-            <button id="btn-sim-next-step" class="btn sim-dock-btn sim-next-btn" type="button" disabled>⏭ Next Step</button>
+            <button id="btn-sim-rewind" class="btn sim-dock-btn sim-rewind-btn" type="button" disabled title="Mundur 1 step">⏮ Rewind</button>
+            <button id="btn-sim-next-step" class="btn sim-dock-btn sim-next-btn" type="button" disabled title="Maju 1 step">⏭ Next Step</button>
             <div class="sim-speed-group" role="group" aria-label="Kecepatan Play">
-              <span class="sim-speed-label">Kecepatan</span>
+              <button type="button" class="sim-speed-btn" data-speed-factor="0.1" aria-pressed="false">0,1×</button>
+              <button type="button" class="sim-speed-btn" data-speed-factor="0.25" aria-pressed="false">0,25×</button>
               <button type="button" class="sim-speed-btn" data-speed-factor="0.5" aria-pressed="false">0,5×</button>
               <button type="button" class="sim-speed-btn is-active" data-speed-factor="1" aria-pressed="true">1×</button>
               <button type="button" class="sim-speed-btn" data-speed-factor="2" aria-pressed="false">2×</button>
