@@ -721,6 +721,29 @@ body {
   color: var(--ink-secondary);
 }
 
+.sim-debug-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 320px;
+  padding: 9px 11px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+
+.sim-debug-box p {
+  font-size: 10.5px;
+  color: var(--ink-secondary);
+  line-height: 1.45;
+}
+
+#btn-sim-debug-toggle.is-active {
+  background: var(--status-warn);
+  border-color: var(--status-warn);
+  color: var(--ink-primary);
+}
+
 .sim-graph-stage {
   height: clamp(430px, 60vh, 640px);
 }

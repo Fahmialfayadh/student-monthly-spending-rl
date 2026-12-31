@@ -19,7 +19,6 @@ export function initSimulationPage(root) {
   const actionFormEl = root.querySelector('#sim-action-form');
   const logTbody = root.querySelector('#sim-log-tbody');
   const seedInput = root.querySelector('#sim-seed-input');
-  const policyModeSel = root.querySelector('#sim-policy-mode');
   const runSel = root.querySelector('#sim-run-select');
   const ckptSel = root.querySelector('#sim-ckpt-select');
   const stepBtn = root.querySelector('#btn-sim-step');
@@ -38,14 +37,15 @@ export function initSimulationPage(root) {
   const setupRegion = root.querySelector('#sim-setup-region');
   const takeoverBtn = root.querySelector('#btn-sim-takeover');
   const manualDeck = root.querySelector('#sim-manual-deck');
-  const setupRunLabel = root.querySelector('[data-setup-run]');
-  const setupCkptLabel = root.querySelector('[data-setup-ckpt]');
 
   let playRunning = false;
   let playTimeout = null;
   let isStepping = false;
   let lastConfigRef = null;
   let lastNodeId = null;
+  let debugHeuristic = false;
+  let compatibleRunsCount = 0;
+  let episodeDone = false;
   const selectedActions = {};
 
   const METER_ICONS = {
@@ -116,23 +116,42 @@ export function initSimulationPage(root) {
   root.querySelector('#btn-sim-fit').addEventListener('click', () => viewport.fitToNodes(appState.worldConfig));
 
   function syncSetupRunVisibility() {
-    const isModel = policyModeSel.value === 'model';
-    runSel.hidden = !isModel;
-    ckptSel.hidden = !isModel;
-    if (setupRunLabel) setupRunLabel.hidden = !isModel;
-    if (setupCkptLabel) setupCkptLabel.hidden = !isModel;
+    debugToggleBtn?.setAttribute('aria-pressed', String(debugHeuristic));
+    debugToggleBtn?.classList.toggle('is-active', debugHeuristic);
     updatePolicyBadge();
+    updatePlayButtonLabel();
+    refreshDockAvailability();
   }
 
   function updatePolicyBadge() {
     if (!policyBadge) return;
-    if (policyModeSel.value === 'model') {
+    if (debugHeuristic) {
+      policyBadge.textContent = 'Debug · Heuristik BC';
+    } else if (compatibleRunsCount > 0) {
       const runLabel = runSel.selectedOptions?.[0]?.textContent || '—';
       policyBadge.textContent = `Model: ${runLabel} · ${ckptSel.value}`;
     } else {
-      policyBadge.textContent = 'Heuristic Expert';
+      policyBadge.textContent = 'Tidak ada model kompatibel';
     }
   }
+
+  function updatePlayButtonLabel() {
+    if (playRunning) return;
+    playBtn.textContent = debugHeuristic ? '▶ Jalankan Heuristik (Debug)' : '▶ Jalankan Model';
+  }
+
+  function refreshDockAvailability() {
+    const modelUnavailable = !debugHeuristic && compatibleRunsCount === 0;
+    playBtn.disabled = episodeDone || modelUnavailable;
+    autoStepBtn.disabled = episodeDone || modelUnavailable;
+    playBtn.title = modelUnavailable ? 'Tidak ada run yang kompatibel dengan config aktif. Latih model dulu atau aktifkan mode debug heuristik di Pengaturan Episode.' : '';
+  }
+
+  const debugToggleBtn = root.querySelector('#btn-sim-debug-toggle');
+  debugToggleBtn?.addEventListener('click', () => {
+    debugHeuristic = !debugHeuristic;
+    syncSetupRunVisibility();
+  });
 
   setupToggleBtn?.addEventListener('click', () => {
     const opening = setupRegion.hidden;
@@ -158,7 +177,7 @@ export function initSimulationPage(root) {
       clearTimeout(playTimeout);
       playTimeout = null;
     }
-    playBtn.textContent = '▶ Jalankan AI';
+    updatePlayButtonLabel();
   }
 
   function updateContextualActionVisibility(sess) {
@@ -195,9 +214,9 @@ export function initSimulationPage(root) {
       ? `Episode selesai di step ${gs.current_step ?? 0} (${termReason || (sess.truncated ? 'truncated' : 'terminated')})`
       : `Step ${gs.current_step ?? 0}/${gs.total_steps ?? 150} · Lokasi: ${gs.current_node_label || gs.current_node_id || '-'}`;
 
+    episodeDone = done;
     stepBtn.disabled = done;
-    autoStepBtn.disabled = done;
-    playBtn.disabled = done;
+    refreshDockAvailability();
 
     contextStrip.innerHTML = `
       <div class="stat-pill">
@@ -440,10 +459,9 @@ export function initSimulationPage(root) {
         stopPlay();
         return;
       }
-      const mode = policyModeSel.value;
-      const payload = mode === 'model'
-        ? { mode: 'model', run_id: runSel.value, checkpoint: ckptSel.value, deterministic: true }
-        : { mode: 'heuristic' };
+      const payload = debugHeuristic
+        ? { mode: 'heuristic' }
+        : { mode: 'model', run_id: runSel.value, checkpoint: ckptSel.value, deterministic: true };
       const snap = await api.autoStepSimSession(appState.simSession.session_id, payload);
       appState.simSession = snap;
       pushLog(snap);
@@ -468,7 +486,6 @@ export function initSimulationPage(root) {
     }, 260);
   }
 
-  policyModeSel.addEventListener('change', syncSetupRunVisibility);
   runSel.addEventListener('change', updatePolicyBadge);
   ckptSel.addEventListener('change', updatePolicyBadge);
 
@@ -513,26 +530,32 @@ export function initSimulationPage(root) {
 
   return {
     async refresh() {
-      const runs = (appState.runs || []).filter((r) => (
-        (r.has_best_checkpoint || r.has_final_checkpoint)
-        && (r.final_summary !== null || Number(r.eval_points_count || 0) > 1 || r.run_id === appState.replayRunId)
-      ));
-      const modelOption = policyModeSel.querySelector('option[value="model"]');
-      if (modelOption) modelOption.disabled = runs.length === 0;
+      const shaCandidates = new Set(
+        [
+          String(appState.activeMeta?.canonicalSha256 || '').slice(0, 12),
+          String(appState.activeMeta?.sha256 || '').slice(0, 12),
+        ].filter(Boolean),
+      );
+      const runs = (appState.runs || []).filter((r) => {
+        const hasCheckpoint = r.has_best_checkpoint || r.has_final_checkpoint;
+        const hasProgress = r.final_summary !== null || Number(r.eval_points_count || 0) > 1 || r.run_id === appState.replayRunId;
+        if (!hasCheckpoint || !hasProgress) return false;
+        if (shaCandidates.size === 0) return true;
+        const sha12 = r.env_config_sha256 ? String(r.env_config_sha256).slice(0, 12) : '';
+        return Boolean(sha12 && shaCandidates.has(sha12));
+      });
+      compatibleRunsCount = runs.length;
       runSel.innerHTML = runs.map((r) => `<option value="${escapeHtml(r.run_id)}">${escapeHtml(formatRunDisplayLabel(r))}</option>`).join('');
 
       if (appState.replayRunId && runs.some((r) => r.run_id === appState.replayRunId)) {
-        policyModeSel.value = 'model';
         runSel.value = appState.replayRunId;
+        debugHeuristic = false;
         syncSetupRunVisibility();
         appState.replayRunId = null;
         await rebuildSession();
         return;
       }
 
-      if (runs.length === 0 && policyModeSel.value === 'model') {
-        policyModeSel.value = 'heuristic';
-      }
       syncSetupRunVisibility();
       try {
         await ensureSession();

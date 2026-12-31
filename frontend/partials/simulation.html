@@ -14,7 +14,7 @@
               <p class="panel-sub" id="sim-step-subtitle">Step 0 · Siap dijalankan</p>
             </div>
             <div class="sim-stage-head-actions">
-              <span id="sim-policy-badge" class="sim-policy-badge">Heuristic Expert</span>
+              <span id="sim-policy-badge" class="sim-policy-badge">Model: —</span>
               <button id="btn-sim-setup-toggle" class="btn btn-sm" type="button" aria-expanded="false" aria-controls="sim-setup-region">Pengaturan Episode</button>
             </div>
           </div>
@@ -23,22 +23,20 @@
             <label class="sim-setup-field">Seed episode
               <input id="sim-seed-input" class="control-input num" type="number" min="0" step="1" value="42" style="width: 80px;" aria-label="Seed Episode">
             </label>
-            <label class="sim-setup-field">Policy yang dijalankan
-              <select id="sim-policy-mode" class="control-select" style="width: 180px;">
-                <option value="heuristic">Heuristic Expert</option>
-                <option value="model">Model Terlatih (Run)</option>
-              </select>
-            </label>
-            <label class="sim-setup-field" data-setup-run hidden>Run model
+            <label class="sim-setup-field">Run model (kompatibel dengan config aktif)
               <select id="sim-run-select" class="control-select" style="width: 260px;"></select>
             </label>
-            <label class="sim-setup-field" data-setup-ckpt hidden>Checkpoint
+            <label class="sim-setup-field">Checkpoint
               <select id="sim-ckpt-select" class="control-select" style="width: 90px;">
                 <option value="best">best</option>
                 <option value="final">final</option>
               </select>
             </label>
             <button id="btn-sim-reset" class="btn btn-sm" type="button">Reset Episode</button>
+            <div class="sim-debug-box">
+              <button id="btn-sim-debug-toggle" class="btn btn-sm" type="button" aria-pressed="false">Mode debug: heuristik BC</button>
+              <p>Demonstrator untuk warm-start Behavior Cloning &amp; cek perilaku awal — bukan policy episode. Hanya aktif bila kamu menyalakannya di sini.</p>
+            </div>
           </div>
 
           <div class="graph-stage sim-graph-stage">
@@ -76,7 +74,7 @@
           <div class="sim-dock">
             <p id="sim-latest-event" class="sim-latest-event" aria-live="polite">Belum ada langkah dijalankan.</p>
             <div class="sim-dock-row">
-              <button id="btn-sim-play" class="btn btn-primary sim-cta-play" type="button">▶ Jalankan AI</button>
+              <button id="btn-sim-play" class="btn btn-primary sim-cta-play" type="button">▶ Jalankan Model</button>
               <button id="btn-sim-autostep" class="btn sim-dock-btn" type="button">Auto Step</button>
               <button id="btn-sim-takeover" class="btn sim-dock-btn sim-takeover-btn" type="button" aria-expanded="false" aria-controls="sim-manual-deck">🎮 Ambil Kendali</button>
             </div>
