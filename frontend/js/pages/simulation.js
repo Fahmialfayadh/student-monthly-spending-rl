@@ -101,6 +101,7 @@ export function initSimulationPage(root) {
     skip: 'Tidak Makan',
     cook_fresh: 'Masak Segar',
     meal_prep: 'Meal Prep',
+    eat_bekal: 'Makan Bekal',
     reheat_or_eat_bekal: 'Makan Bekal / Reheat',
     budget_external_meal: 'Makan Luar Hemat',
     varied_external_meal: 'Makan Luar Variasi',
@@ -119,7 +120,10 @@ export function initSimulationPage(root) {
   function humanRouteName(route) {
     if (!route) return 'Di Tempat';
     if (ROUTE_LABELS[route]) return ROUTE_LABELS[route];
-    return String(route).replaceAll('_', ' ').replace(/\b\p{L}/gu, (c) => c.toUpperCase());
+    return String(route)
+      .replaceAll('->', ' → ')
+      .replaceAll('_', ' ')
+      .replace(/\b\p{L}/gu, (c) => c.toUpperCase());
   }
 
   function humanSlotName(name) {
@@ -177,9 +181,10 @@ export function initSimulationPage(root) {
   }
 
   const viewport = createSpatialGraphViewport(svg, {
-    onCameraChange: ({ widthPx, label }) => {
+    onCameraChange: ({ widthPx, label, view, scale }) => {
       if (scaleLine) scaleLine.style.width = `${widthPx}px`;
       if (scaleLabel) scaleLabel.textContent = label;
+      atmosphere.setCamera({ view, scale });
     },
   });
 
@@ -748,10 +753,11 @@ export function initSimulationPage(root) {
       graphStageEl.dataset.timeSlot = slotKey;
       graphStageEl.dataset.raining = String(isRaining);
     }
-    atmosphere.setState({ timeSlot: slotKey, raining: isRaining });
 
     const lastEdges = sess.info?.step_events?.traversed_edges || [];
     const agentRouteNodeIds = buildAgentRouteNodeIds(sess);
+    atmosphere.setWorld(appState.worldConfig, lastEdges);
+    atmosphere.setState({ timeSlot: slotKey, raining: isRaining });
     viewport.render(appState.worldConfig, {
       interactive: false,
       diorama: true,

@@ -792,6 +792,7 @@ body {
 .sim-graph-stage {
   height: clamp(480px, 68vh, 720px);
   background: var(--stage-siang);
+  background-image: none;
   border-radius: var(--radius-lg);
   transition: background-color 260ms ease;
 }
@@ -815,26 +816,6 @@ body {
 
 .sim-graph-stage[data-raining="true"] {
   box-shadow: inset 0 0 0 2px var(--stage-rain);
-}
-
-.sim-rain-overlay {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 4;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .sim-rain-overlay:not([hidden]) .sim-rain-streaks {
-    animation: sim-rain-fall 0.9s linear infinite;
-  }
-}
-
-@keyframes sim-rain-fall {
-  from { transform: translate(6px, -18px); }
-  to { transform: translate(-6px, 18px); }
 }
 
 .sim-hud-overlay {
@@ -2589,71 +2570,14 @@ details.section-disclosure[open] > summary::after {
   color: var(--ink-primary);
 }
 
-.sim-sky-layer {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 1;
-}
-
 .sim-graph-stage .graph-svg {
   position: relative;
   z-index: 2;
 }
 
-.sim-sky-sun,
-.sim-sky-night {
-  transition: opacity 400ms ease, transform 500ms ease;
-}
-
-.sim-graph-stage[data-time-slot="malam"] .sim-sky-sun {
-  opacity: 0;
-  transform: translateY(40px);
-}
-
-.sim-graph-stage:not([data-time-slot="malam"]) .sim-sky-night {
-  opacity: 0;
-}
-
-.sim-graph-stage[data-time-slot="pagi_awal"] .sim-sky-sun {
-  transform: translate(-180px, 38px);
-}
-
-.sim-graph-stage[data-time-slot="sesi_3"] .sim-sky-sun {
-  transform: translate(60px, 52px);
-}
-
-.sim-graph-stage[data-time-slot="malam"] .sim-sky-clouds {
-  opacity: 0.16;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .sim-cloud.c1 {
-    animation: sim-cloud-drift 28s linear infinite;
-  }
-  .sim-cloud.c2 {
-    animation: sim-cloud-drift 38s linear infinite reverse;
-  }
-  .sim-star {
-    animation: sim-star-twinkle 3.2s ease-in-out infinite alternate;
-  }
-  .sim-star.s2 { animation-delay: 0.6s; }
-  .sim-star.s3 { animation-delay: 1.2s; }
-  .sim-star.s4 { animation-delay: 1.8s; }
-  .sim-star.s5 { animation-delay: 2.4s; }
-}
-
-@keyframes sim-cloud-drift {
-  0% { transform: translateX(-30px); }
-  50% { transform: translateX(45px); }
-  100% { transform: translateX(-30px); }
-}
-
-@keyframes sim-star-twinkle {
-  from { opacity: 0.25; }
-  to { opacity: 0.95; }
+.sim-graph-stage .map-zoom-controls,
+.sim-graph-stage .graph-scale-bar {
+  z-index: 5;
 }
 
 .sim-pixi-canvas {

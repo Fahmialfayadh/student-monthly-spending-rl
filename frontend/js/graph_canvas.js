@@ -261,9 +261,18 @@ export function createSpatialGraphViewport(svg, hooks = {}) {
     return { widthPx, label };
   }
 
+  function emitCameraChange() {
+    if (!hooks.onCameraChange) return;
+    hooks.onCameraChange({
+      ...getScaleBarInfo(),
+      view: { x: view.x, y: view.y, w: view.w, h: view.h },
+      scale: Math.max(0.65, Math.min(7.5, worldPerScreenPx())),
+    });
+  }
+
   function applyViewBox(rerender = false) {
     svg.setAttribute('viewBox', `${view.x} ${view.y} ${view.w} ${view.h}`);
-    if (hooks.onCameraChange) hooks.onCameraChange(getScaleBarInfo());
+    emitCameraChange();
     if (rerender && lastConfig) render(lastConfig, lastOptions);
   }
 
@@ -438,28 +447,6 @@ export function createSpatialGraphViewport(svg, hooks = {}) {
     const nodeMap = new Map(nodes.map((n) => [n.id, n]));
     const highlighted = new Set(highlightedEdgeIds);
 
-    if (diorama && nodes.length > 0) {
-      const dioramaLayer = svgEl('g', { style: 'pointer-events: none;' });
-      nodes.forEach((n) => {
-        const p = n.ui_position;
-        const padW = (n.zone === 'campus' ? 128 : 96) * s;
-        const padH = (n.zone === 'campus' ? 98 : 80) * s;
-        const padColor = n.zone === 'campus'
-          ? (isNight ? 'oklch(0.36 0.05 155)' : 'oklch(0.88 0.055 155)')
-          : (isNight ? 'oklch(0.26 0.02 260)' : 'var(--bg-surface)');
-        dioramaLayer.appendChild(svgEl('rect', {
-          x: p.x - padW / 2,
-          y: p.y - padH / 2 + 4 * s,
-          width: padW,
-          height: padH,
-          rx: 18 * s,
-          fill: padColor,
-          opacity: isNight ? '0.45' : '0.42',
-        }));
-      });
-      svg.appendChild(dioramaLayer);
-    }
-
     const agentRouteNodes = [];
     for (const id of agentRouteNodeIds) {
       const node = nodeMap.get(id);
@@ -491,12 +478,12 @@ export function createSpatialGraphViewport(svg, hooks = {}) {
 
       const stroke = isHighlighted
         ? (highlightMode === 'cheapest' ? 'var(--graph-route-cheap)' : 'var(--graph-route-fast)')
-        : (isSelected ? 'var(--ink-primary)' : 'var(--border-strong)');
+        : (isSelected ? 'var(--ink-primary)' : (isNight ? 'oklch(0.55 0.03 250)' : 'var(--border-strong)'));
 
       const pathAttrs = {
         fill: 'none',
         stroke,
-        'stroke-width': (isHighlighted || isSelected ? 2.8 : 1.75) * s,
+        'stroke-width': (isHighlighted || isSelected ? 3.0 : (diorama ? 1.85 : 1.75)) * s,
         'stroke-dasharray': edge.mode === 'walk' ? `${6 * s} ${4 * s}` : 'none',
         'data-graph-edge': edge.id,
         style: interactive ? 'cursor: pointer;' : '',
@@ -505,14 +492,7 @@ export function createSpatialGraphViewport(svg, hooks = {}) {
         pathAttrs['marker-end'] = `url(#oneway-arrow-${svg.id || 'g'})`;
       }
 
-      const roadbed = diorama ? svgEl('path', {
-        fill: 'none',
-        stroke: isNight ? 'oklch(0.22 0.02 260)' : 'var(--bg-surface)',
-        'stroke-width': 11 * s,
-        'stroke-linecap': 'round',
-        opacity: isNight ? '0.55' : '0.68',
-        style: 'pointer-events: none;',
-      }) : null;
+      const roadbed = null;
 
       const path = svgEl('path', pathAttrs);
       const hitPath = svgEl('path', {
@@ -523,13 +503,17 @@ export function createSpatialGraphViewport(svg, hooks = {}) {
         style: interactive ? 'cursor: pointer;' : '',
       });
 
+      const labelHalo = isNight ? 'oklch(0.18 0.03 260)' : 'var(--bg-surface)';
+      const labelFill = isHighlighted
+        ? stroke
+        : (isNight ? 'oklch(0.84 0.015 250)' : 'var(--ink-secondary)');
       const labelText = svgEl('text', {
         'text-anchor': 'middle',
-        fill: isHighlighted ? stroke : 'var(--ink-secondary)',
+        fill: labelFill,
         'font-size': 10.5 * s,
         'font-family': 'var(--font-sans)',
         'font-weight': isHighlighted || isSelected ? 700 : 600,
-        style: `pointer-events: none; paint-order: stroke; stroke: var(--bg-surface); stroke-width: ${4 * s}px; stroke-linejoin: round;`,
+        style: `pointer-events: none; paint-order: stroke; stroke: ${labelHalo}; stroke-width: ${4 * s}px; stroke-linejoin: round;`,
       });
 
       if (interactive && onSelect) {
@@ -747,7 +731,7 @@ export function createSpatialGraphViewport(svg, hooks = {}) {
       requestAnimationFrame(tick);
     }
 
-    if (hooks.onCameraChange) hooks.onCameraChange(getScaleBarInfo());
+    emitCameraChange();
   }
 
   return {
@@ -756,5 +740,6 @@ export function createSpatialGraphViewport(svg, hooks = {}) {
     zoomBy,
     getCenterWorldPos,
     getScaleBarInfo,
+    getView: () => ({ ...view }),
   };
 }
