@@ -33,7 +33,9 @@ export function initSimulationPage(root) {
   const resultCard = root.querySelector('#sim-result-card');
   const resultReason = root.querySelector('#sim-result-reason');
   const resultMetrics = root.querySelector('#sim-result-metrics');
-  const policyBadge = root.querySelector('#sim-policy-badge');
+  const modelHint = root.querySelector('#sim-model-hint');
+  const stageError = root.querySelector('#sim-stage-error');
+  const stageErrorText = root.querySelector('#sim-stage-error-text');
   const setupToggleBtn = root.querySelector('#btn-sim-setup-toggle');
   const setupRegion = root.querySelector('#sim-setup-region');
   const takeoverBtn = root.querySelector('#btn-sim-takeover');
@@ -47,6 +49,7 @@ export function initSimulationPage(root) {
   let debugHeuristic = false;
   let playSpeedFactor = 1;
   let compatibleRunsCount = 0;
+  let incompatibleRunsCount = 0;
   let episodeDone = false;
   const selectedActions = {};
 
@@ -134,22 +137,34 @@ export function initSimulationPage(root) {
   function syncSetupRunVisibility() {
     debugToggleBtn?.setAttribute('aria-pressed', String(debugHeuristic));
     debugToggleBtn?.classList.toggle('is-active', debugHeuristic);
-    updatePolicyBadge();
+    updateModelPickerState();
     updatePlayButtonLabel();
     refreshDockAvailability();
   }
 
-  function updatePolicyBadge() {
-    if (!policyBadge) return;
-    if (debugHeuristic) {
-      policyBadge.textContent = 'Debug · Heuristik BC';
-    } else if (compatibleRunsCount > 0) {
-      const runLabel = runSel.selectedOptions?.[0]?.textContent || '—';
-      policyBadge.textContent = `Model: ${runLabel} · ${ckptSel.value}`;
-    } else {
-      policyBadge.textContent = 'Tidak ada model kompatibel';
-    }
+  function updateModelPickerState() {
+    runSel.disabled = debugHeuristic;
+    ckptSel.disabled = debugHeuristic;
+    if (!modelHint) return;
+    modelHint.textContent = debugHeuristic
+      ? 'Debug heuristik BC aktif'
+      : compatibleRunsCount > 0
+        ? `${compatibleRunsCount} cocok${incompatibleRunsCount > 0 ? ` · ${incompatibleRunsCount} tidak kompatibel` : ''}`
+        : 'Tidak ada model kompatibel';
   }
+
+  function showStageError(message) {
+    if (stageErrorText) stageErrorText.textContent = message;
+    if (stageError) stageError.hidden = false;
+  }
+
+  function hideStageError() {
+    if (stageError) stageError.hidden = true;
+  }
+
+  root.querySelector('#btn-sim-retry')?.addEventListener('click', () => {
+    rebuildSession().catch((err) => showStageError(err.message));
+  });
 
   function updatePlayButtonLabel() {
     if (playRunning) return;
@@ -217,6 +232,7 @@ export function initSimulationPage(root) {
   }
 
   function renderSession() {
+    hideStageError();
     staleBanner.hidden = !appState.simStale;
     const sess = appState.simSession;
     if (!sess) return;
@@ -433,7 +449,7 @@ export function initSimulationPage(root) {
       highlightedEdgeIds: lastEdges,
     });
     lastNodeId = gs.current_node_id || lastNodeId;
-    updatePolicyBadge();
+    updateModelPickerState();
     if (currentStep === 0 || lastConfigRef !== appState.worldConfig) {
       lastConfigRef = appState.worldConfig;
       requestAnimationFrame(() => viewport.fitToNodes(appState.worldConfig));
@@ -538,8 +554,8 @@ export function initSimulationPage(root) {
     });
   });
 
-  runSel.addEventListener('change', updatePolicyBadge);
-  ckptSel.addEventListener('change', updatePolicyBadge);
+  runSel.addEventListener('change', updateModelPickerState);
+  ckptSel.addEventListener('change', updateModelPickerState);
 
   stepBtn.addEventListener('click', async () => {
     if (isStepping) return;
@@ -588,18 +604,27 @@ export function initSimulationPage(root) {
           String(appState.activeMeta?.sha256 || '').slice(0, 12),
         ].filter(Boolean),
       );
-      const runs = (appState.runs || []).filter((r) => {
+      const validRuns = (appState.runs || []).filter((r) => {
         const hasCheckpoint = r.has_best_checkpoint || r.has_final_checkpoint;
         const hasProgress = r.final_summary !== null || Number(r.eval_points_count || 0) > 1 || r.run_id === appState.replayRunId;
-        if (!hasCheckpoint || !hasProgress) return false;
+        return hasCheckpoint && hasProgress;
+      });
+      const compatRuns = validRuns.filter((r) => {
         if (shaCandidates.size === 0) return true;
         const sha12 = r.env_config_sha256 ? String(r.env_config_sha256).slice(0, 12) : '';
         return Boolean(sha12 && shaCandidates.has(sha12));
       });
-      compatibleRunsCount = runs.length;
-      runSel.innerHTML = runs.map((r) => `<option value="${escapeHtml(r.run_id)}">${escapeHtml(formatRunDisplayLabel(r))}</option>`).join('');
+      const otherRuns = validRuns.filter((r) => !compatRuns.includes(r));
+      compatibleRunsCount = compatRuns.length;
+      incompatibleRunsCount = otherRuns.length;
+      const renderRunOption = (r) => `<option value="${escapeHtml(r.run_id)}">${escapeHtml(formatRunDisplayLabel(r))}</option>`;
+      runSel.innerHTML = [
+        compatRuns.length ? `<optgroup label="Cocok dengan config aktif">${compatRuns.map(renderRunOption).join('')}</optgroup>` : '',
+        otherRuns.length ? `<optgroup label="Tidak kompatibel (config berbeda)" disabled>${otherRuns.map(renderRunOption).join('')}</optgroup>` : '',
+        !compatRuns.length && !otherRuns.length ? '<option value="" disabled selected>Tidak ada model tersimpan</option>' : '',
+      ].join('');
 
-      if (appState.replayRunId && runs.some((r) => r.run_id === appState.replayRunId)) {
+      if (appState.replayRunId && compatRuns.some((r) => r.run_id === appState.replayRunId)) {
         runSel.value = appState.replayRunId;
         debugHeuristic = false;
         syncSetupRunVisibility();
@@ -613,7 +638,7 @@ export function initSimulationPage(root) {
         await ensureSession();
         renderSession();
       } catch (err) {
-        showToast(`Gagal inisialisasi sandbox: ${err.message}`, 4500);
+        showStageError(err.message);
       }
     },
     onLeave() {

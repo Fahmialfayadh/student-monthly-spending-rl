@@ -732,10 +732,48 @@ body {
   background: var(--bg-surface);
 }
 
-.sim-debug-box p {
-  font-size: 10.5px;
+.sim-model-picker {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.sim-model-field {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.sim-model-field .control-select {
+  width: 100%;
+}
+
+.sim-model-hint {
+  flex-basis: 100%;
+  font-size: var(--text-label);
+  font-weight: 600;
   color: var(--ink-secondary);
-  line-height: 1.45;
+}
+
+.sim-stage-error {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: min(420px, calc(100% - 32px));
+  padding: 16px 18px;
+  background: var(--bg-surface);
+  border: 1.5px solid var(--status-err);
+  border-radius: var(--radius-md);
+  text-align: center;
+  font-size: var(--text-body);
+  color: var(--ink-primary);
+  overflow-wrap: anywhere;
 }
 
 #btn-sim-debug-toggle.is-active {

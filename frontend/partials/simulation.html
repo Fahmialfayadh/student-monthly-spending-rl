@@ -14,7 +14,6 @@
               <p class="panel-sub" id="sim-step-subtitle">Step 0 · Siap dijalankan</p>
             </div>
             <div class="sim-stage-head-actions">
-              <span id="sim-policy-badge" class="sim-policy-badge">Model: —</span>
               <button id="btn-sim-setup-toggle" class="btn btn-sm" type="button" aria-expanded="false" aria-controls="sim-setup-region">Pengaturan Episode</button>
             </div>
           </div>
@@ -23,19 +22,9 @@
             <label class="sim-setup-field">Seed episode
               <input id="sim-seed-input" class="control-input num" type="number" min="0" step="1" value="42" style="width: 80px;" aria-label="Seed Episode">
             </label>
-            <label class="sim-setup-field">Run model (kompatibel dengan config aktif)
-              <select id="sim-run-select" class="control-select" style="width: 260px;"></select>
-            </label>
-            <label class="sim-setup-field">Checkpoint
-              <select id="sim-ckpt-select" class="control-select" style="width: 90px;">
-                <option value="best">best</option>
-                <option value="final">final</option>
-              </select>
-            </label>
             <button id="btn-sim-reset" class="btn btn-sm" type="button">Reset Episode</button>
             <div class="sim-debug-box">
-              <button id="btn-sim-debug-toggle" class="btn btn-sm" type="button" aria-pressed="false">Mode debug: heuristik BC</button>
-              <p>Demonstrator untuk warm-start Behavior Cloning &amp; cek perilaku awal — bukan policy episode. Hanya aktif bila kamu menyalakannya di sini.</p>
+              <button id="btn-sim-debug-toggle" class="btn btn-sm" type="button" aria-pressed="false">Debug heuristik BC</button>
             </div>
           </div>
 
@@ -75,13 +64,29 @@
               <div id="sim-scale-line" class="scale-bar-line" style="width: 100px;"></div>
               <span id="sim-scale-label">1 km</span>
             </div>
+            <div id="sim-stage-error" class="sim-stage-error" hidden>
+              <p id="sim-stage-error-text"></p>
+              <button id="btn-sim-retry" class="btn btn-sm btn-primary" type="button">Coba Lagi</button>
+            </div>
           </div>
 
           <div class="sim-dock">
+            <div class="sim-model-picker">
+              <label class="sim-setup-field sim-model-field">Model
+                <select id="sim-run-select" class="control-select"></select>
+              </label>
+              <label class="sim-setup-field">Checkpoint
+                <select id="sim-ckpt-select" class="control-select">
+                  <option value="best">best</option>
+                  <option value="final">final</option>
+                </select>
+              </label>
+              <p id="sim-model-hint" class="sim-model-hint" aria-live="polite">Memuat model…</p>
+            </div>
             <p id="sim-latest-event" class="sim-latest-event" aria-live="polite">Belum ada langkah dijalankan.</p>
             <div class="sim-dock-row">
-              <button id="btn-sim-play" class="btn btn-primary sim-cta-play" type="button">▶ Jalankan Model</button>
-              <button id="btn-sim-autostep" class="btn sim-dock-btn" type="button">Auto Step</button>
+              <button id="btn-sim-play" class="btn btn-primary sim-cta-play" type="button" disabled>▶ Jalankan Model</button>
+              <button id="btn-sim-autostep" class="btn sim-dock-btn" type="button" disabled>Auto Step</button>
               <div class="sim-speed-group" role="group" aria-label="Kecepatan Play">
                 <span class="sim-speed-label">Kecepatan</span>
                 <button type="button" class="sim-speed-btn" data-speed-factor="0.5" aria-pressed="false">0,5×</button>
@@ -95,11 +100,9 @@
             <div id="sim-manual-deck" class="sim-manual-deck" hidden>
               <div class="sim-manual-deck-head">
                 <h3>Kendali Manual</h3>
-                <span>Pilih aksi untuk satu step, lalu jalankan.</span>
               </div>
               <div class="stack-col" style="gap: 12px;" id="sim-action-form"></div>
-              <button id="btn-sim-step" class="btn btn-primary sim-cta-step" type="button">▶ Jalankan Step Manual</button>
-              <p class="hint-inline sim-action-note">Opsi terkunci mengikuti action mask env (jadwal, saldo, dapur, energi, dan gerbang kondisi lain). Di mode auto, deck ini berfungsi sebagai inspeksi pilihan yang valid.</p>
+              <button id="btn-sim-step" class="btn btn-primary sim-cta-step" type="button" disabled>▶ Jalankan Step Manual</button>
             </div>
           </div>
         </div>
