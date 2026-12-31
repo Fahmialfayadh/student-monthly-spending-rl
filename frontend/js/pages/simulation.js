@@ -33,6 +33,13 @@ export function initSimulationPage(root) {
   const resultCard = root.querySelector('#sim-result-card');
   const resultReason = root.querySelector('#sim-result-reason');
   const resultMetrics = root.querySelector('#sim-result-metrics');
+  const policyBadge = root.querySelector('#sim-policy-badge');
+  const setupToggleBtn = root.querySelector('#btn-sim-setup-toggle');
+  const setupRegion = root.querySelector('#sim-setup-region');
+  const takeoverBtn = root.querySelector('#btn-sim-takeover');
+  const manualDeck = root.querySelector('#sim-manual-deck');
+  const setupRunLabel = root.querySelector('[data-setup-run]');
+  const setupCkptLabel = root.querySelector('[data-setup-ckpt]');
 
   let playRunning = false;
   let playTimeout = null;
@@ -108,13 +115,50 @@ export function initSimulationPage(root) {
   root.querySelector('#btn-sim-zoom-out').addEventListener('click', () => viewport.zoomBy(1.33));
   root.querySelector('#btn-sim-fit').addEventListener('click', () => viewport.fitToNodes(appState.worldConfig));
 
+  function syncSetupRunVisibility() {
+    const isModel = policyModeSel.value === 'model';
+    runSel.hidden = !isModel;
+    ckptSel.hidden = !isModel;
+    if (setupRunLabel) setupRunLabel.hidden = !isModel;
+    if (setupCkptLabel) setupCkptLabel.hidden = !isModel;
+    updatePolicyBadge();
+  }
+
+  function updatePolicyBadge() {
+    if (!policyBadge) return;
+    if (policyModeSel.value === 'model') {
+      const runLabel = runSel.selectedOptions?.[0]?.textContent || '—';
+      policyBadge.textContent = `Model: ${runLabel} · ${ckptSel.value}`;
+    } else {
+      policyBadge.textContent = 'Heuristic Expert';
+    }
+  }
+
+  setupToggleBtn?.addEventListener('click', () => {
+    const opening = setupRegion.hidden;
+    setupRegion.hidden = !opening;
+    setupToggleBtn.setAttribute('aria-expanded', String(opening));
+    setupToggleBtn.classList.toggle('is-active', opening);
+  });
+
+  takeoverBtn?.addEventListener('click', () => {
+    const opening = manualDeck.hidden;
+    manualDeck.hidden = !opening;
+    takeoverBtn.setAttribute('aria-expanded', String(opening));
+    takeoverBtn.classList.toggle('is-active', opening);
+    takeoverBtn.textContent = opening ? '✕ Tutup Kendali' : '🎮 Ambil Kendali';
+    if (opening) {
+      manualDeck.querySelector('.action-card.is-selected:not(:disabled)')?.focus({ preventScroll: true });
+    }
+  });
+
   function stopPlay() {
     playRunning = false;
     if (playTimeout) {
       clearTimeout(playTimeout);
       playTimeout = null;
     }
-    playBtn.textContent = 'Play';
+    playBtn.textContent = '▶ Jalankan AI';
   }
 
   function updateContextualActionVisibility(sess) {
@@ -329,7 +373,8 @@ export function initSimulationPage(root) {
       highlightedEdgeIds: lastEdges,
     });
     lastNodeId = gs.current_node_id || lastNodeId;
-    if (lastConfigRef !== appState.worldConfig) {
+    updatePolicyBadge();
+    if (currentStep === 0 || lastConfigRef !== appState.worldConfig) {
       lastConfigRef = appState.worldConfig;
       requestAnimationFrame(() => viewport.fitToNodes(appState.worldConfig));
     }
@@ -423,11 +468,9 @@ export function initSimulationPage(root) {
     }, 260);
   }
 
-  policyModeSel.addEventListener('change', () => {
-    const isModel = policyModeSel.value === 'model';
-    runSel.hidden = !isModel;
-    ckptSel.hidden = !isModel;
-  });
+  policyModeSel.addEventListener('change', syncSetupRunVisibility);
+  runSel.addEventListener('change', updatePolicyBadge);
+  ckptSel.addEventListener('change', updatePolicyBadge);
 
   stepBtn.addEventListener('click', async () => {
     if (isStepping) return;
@@ -456,7 +499,7 @@ export function initSimulationPage(root) {
       stopPlay();
     } else {
       playRunning = true;
-      playBtn.textContent = 'Pause';
+      playBtn.textContent = '⏸ Jeda';
       scheduleNextPlayStep();
     }
   });
@@ -481,8 +524,7 @@ export function initSimulationPage(root) {
       if (appState.replayRunId && runs.some((r) => r.run_id === appState.replayRunId)) {
         policyModeSel.value = 'model';
         runSel.value = appState.replayRunId;
-        runSel.hidden = false;
-        ckptSel.hidden = false;
+        syncSetupRunVisibility();
         appState.replayRunId = null;
         await rebuildSession();
         return;
@@ -490,9 +532,8 @@ export function initSimulationPage(root) {
 
       if (runs.length === 0 && policyModeSel.value === 'model') {
         policyModeSel.value = 'heuristic';
-        runSel.hidden = true;
-        ckptSel.hidden = true;
       }
+      syncSetupRunVisibility();
       try {
         await ensureSession();
         renderSession();
