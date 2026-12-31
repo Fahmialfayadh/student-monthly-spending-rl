@@ -8,6 +8,70 @@ const ZONE_COLORS = {
 
 export const WORLD_UNITS_PER_KM = 100;
 
+// Inline line icons (24x24) drawn inside node markers. Keyed by zone so custom
+// locations keep a consistent map language; unknown zones fall back to `custom`.
+const ZONE_ICONS = {
+  home: [
+    ['path', { d: 'M4 11.5 12 4l8 7.5' }],
+    ['path', { d: 'M6.5 9.5V20h11V9.5' }],
+    ['path', { d: 'M10 20v-4.5h4V20' }],
+  ],
+  campus: [
+    ['path', { d: 'M4 19.5c2.7-1.4 5.3-1.4 8 0 2.7-1.4 5.3-1.4 8 0V6c-2.7-1.4-5.3-1.4-8 0-2.7-1.4-5.3-1.4-8 0z' }],
+    ['path', { d: 'M12 6v13.5' }],
+  ],
+  third_place: [
+    ['path', { d: 'M5 10h11v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z' }],
+    ['path', { d: 'M16 11h1.8a2.4 2.4 0 0 1 0 4.8H16' }],
+    ['path', { d: 'M8.5 3.5c0 1.2.9 1.3.9 2.5M12.5 3.5c0 1.2.9 1.3.9 2.5' }],
+  ],
+  commercial: [
+    ['path', { d: 'M5.5 8h13l-1.2 12H6.7z' }],
+    ['path', { d: 'M9 10V6.5a3 3 0 0 1 6 0V10' }],
+  ],
+  custom: [
+    ['path', { d: 'M12 20.5S6 15.4 6 10.8a6 6 0 1 1 12 0C18 15.4 12 20.5 12 20.5z' }],
+    ['circle', { cx: '12', cy: '10.8', r: '2.2' }],
+  ],
+};
+
+const PERSON_ICON = [
+  ['circle', { cx: '12', cy: '8', r: '3.2' }],
+  ['path', { d: 'M5.5 19.2c1.2-3.1 3.6-4.7 6.5-4.7s5.3 1.6 6.5 4.7' }],
+];
+
+function appendLineIcon(parent, elements, { x = 0, y = 0, size = 18, stroke = 'currentColor' } = {}) {
+  const scale = size / 24;
+  const g = svgEl('g', {
+    transform: `translate(${x - size / 2}, ${y - size / 2}) scale(${scale})`,
+    fill: 'none',
+    stroke,
+    'stroke-width': String(1.8 / scale),
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
+    style: 'pointer-events: none;',
+  });
+  for (const [tag, attrs] of elements) g.appendChild(svgEl(tag, attrs));
+  parent.appendChild(g);
+  return g;
+}
+
+function appendAgentBadge(parent, s) {
+  const badge = svgEl('g', {
+    transform: `translate(${15 * s}, ${-15 * s})`,
+    style: 'pointer-events: none;',
+  });
+  badge.appendChild(svgEl('circle', {
+    r: 10.5 * s,
+    fill: 'var(--graph-agent)',
+    stroke: 'var(--bg-surface)',
+    'stroke-width': 2 * s,
+  }));
+  appendLineIcon(badge, PERSON_ICON, { size: 14 * s, stroke: 'var(--ink-on-fill)' });
+  parent.appendChild(badge);
+  return badge;
+}
+
 function svgEl(tag, attrs = {}) {
   const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
   for (const [k, v] of Object.entries(attrs)) {
@@ -235,6 +299,8 @@ export function createSpatialGraphViewport(svg, hooks = {}) {
       highlightedEdgeIds = [],
       highlightMode = 'fastest',
       agentNodeId = null,
+      agentRouteNodeIds = [],
+      agentAnimateMs = 0,
       onSelect = null,
       onNodeMove = null,
     } = options;
@@ -267,6 +333,19 @@ export function createSpatialGraphViewport(svg, hooks = {}) {
     const edges = worldConfig.world_graph.edges || [];
     const nodeMap = new Map(nodes.map((n) => [n.id, n]));
     const highlighted = new Set(highlightedEdgeIds);
+
+    const agentRouteNodes = [];
+    for (const id of agentRouteNodeIds) {
+      const node = nodeMap.get(id);
+      if (node && agentRouteNodes[agentRouteNodes.length - 1] !== node) agentRouteNodes.push(node);
+    }
+    const prefersReducedMotion = typeof window !== 'undefined'
+      && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const willAnimateAgent = agentAnimateMs > 0
+      && !prefersReducedMotion
+      && agentRouteNodes.length >= 2
+      && agentNodeId
+      && agentRouteNodes[agentRouteNodes.length - 1].id === agentNodeId;
 
     const edgeVisuals = [];
     const pairCounts = new Map();
@@ -401,10 +480,12 @@ export function createSpatialGraphViewport(svg, hooks = {}) {
         'stroke-width': (isSelected ? 3.5 : 2.25) * s,
       }));
 
-      g.appendChild(svgEl('circle', {
-        r: 6.5 * s,
-        fill: zoneColor,
-      }));
+      appendLineIcon(g, ZONE_ICONS[node.zone] || ZONE_ICONS.custom, {
+        size: 18 * s,
+        stroke: zoneColor,
+      });
+
+      if (isAgentHere && !willAnimateAgent) appendAgentBadge(g, s);
 
       const title = svgEl('text', {
         y: 33 * s,
@@ -495,6 +576,40 @@ export function createSpatialGraphViewport(svg, hooks = {}) {
 
       svg.appendChild(g);
     });
+
+    if (willAnimateAgent) {
+      const token = svgEl('g', { style: 'pointer-events: none;' });
+      const badge = appendAgentBadge(token, s);
+      // Badge authored around its own origin; token group carries world position.
+      badge.setAttribute('transform', `translate(${15 * s}, ${-15 * s})`);
+      svg.appendChild(token);
+      const points = agentRouteNodes.map((n) => n.ui_position);
+      const segments = [];
+      let total = 0;
+      for (let i = 1; i < points.length; i += 1) {
+        const len = Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
+        segments.push(len);
+        total += len;
+      }
+      const placeAt = (t) => {
+        let dist = Math.min(1, Math.max(0, t)) * total;
+        let i = 0;
+        while (i < segments.length - 1 && dist > segments[i]) { dist -= segments[i]; i += 1; }
+        const a = points[i];
+        const b = points[i + 1];
+        const f = segments[i] > 0 ? dist / segments[i] : 0;
+        token.setAttribute('transform', `translate(${a.x + (b.x - a.x) * f}, ${a.y + (b.y - a.y) * f})`);
+      };
+      placeAt(0);
+      const startedAt = performance.now();
+      const tick = (now) => {
+        if (!token.isConnected) return;
+        const t = (now - startedAt) / agentAnimateMs;
+        placeAt(t);
+        if (t < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }
 
     if (hooks.onCameraChange) hooks.onCameraChange(getScaleBarInfo());
   }
