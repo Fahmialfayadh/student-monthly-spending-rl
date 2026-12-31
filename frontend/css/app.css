@@ -964,6 +964,23 @@ body {
 
 .sim-progress-track {
   margin-top: 0;
+  position: relative;
+}
+
+.sim-milestone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--bg-surface);
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+.sim-reward-spark {
+  display: block;
+  width: 100%;
+  height: 30px;
 }
 
 .sim-latest-event {

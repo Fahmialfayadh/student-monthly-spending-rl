@@ -28,6 +28,7 @@ export function initSimulationPage(root) {
   const hudReward = root.querySelector('#sim-hud-reward');
   const progressBar = root.querySelector('#sim-progress-bar');
   const progressFill = root.querySelector('#sim-progress-fill');
+  const rewardSparkLine = root.querySelector('#sim-reward-line');
   const latestEventEl = root.querySelector('#sim-latest-event');
   const resultCard = root.querySelector('#sim-result-card');
   const resultReason = root.querySelector('#sim-result-reason');
@@ -371,6 +372,23 @@ export function initSimulationPage(root) {
       hudReward.textContent = appState.simLogs.length
         ? `Reward kumulatif: ${cumulativeReward.toFixed(2)}`
         : 'Reward kumulatif: -';
+    }
+    if (rewardSparkLine) {
+      if (appState.simLogs.length >= 2) {
+        let running = 0;
+        const series = appState.simLogs.map((row) => { running += Number(row.reward || 0); return running; });
+        const min = Math.min(...series, 0);
+        const max = Math.max(...series, 0);
+        const spread = (max - min) || 1;
+        const points = series.map((val, idx) => {
+          const x = (idx / (series.length - 1)) * 100;
+          const y = 29 - ((val - min) / spread) * 26;
+          return `${x.toFixed(1)},${y.toFixed(1)}`;
+        }).join(' ');
+        rewardSparkLine.setAttribute('points', points);
+      } else {
+        rewardSparkLine.setAttribute('points', '0,16 100,16');
+      }
     }
 
     const lastLog = appState.simLogs[appState.simLogs.length - 1];
