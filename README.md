@@ -24,7 +24,7 @@ Launch `Behavior Cloning` + `MaskablePPO` experiments directly from the browser 
 ![Training and Analysis Page](docs/demo/training_page.png)
 
 ### 4. Interactive Simulation & Trained Policy Replay
-Inspect step-by-step decisions on the spatial map using either manual masked controls, the heuristic baseline, or any saved RL checkpoint (`best` / `final`) with live biometrics, pantry stock, and category spending logs.
+Inspect step-by-step decisions on the spatial map using either manual masked controls, the heuristic baseline, or any saved RL checkpoint (`best` / `final`) with live biometrics, pantry stock, and category spending logs. The simulation panel presents the episode as an evaluation HUD — episode progress and cumulative reward first, zone icons per location, an animated agent token following the traversed route, segmented biometric meters, pantry inventory slots, per-step event tags (rain, missed class, spoiled food, cafe spend), masked action cards for the six manual action heads, and an end-of-episode result card. The same zone icons are used in the graph editor so both maps share one visual language.
 
 ![Simulation and Replay Page](docs/demo/simulation_page.png)
 
