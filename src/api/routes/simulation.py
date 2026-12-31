@@ -167,6 +167,21 @@ def auto_step_sim_session(
             agent_cache[cache_key] = agent
 
         raw_obs = env._get_observation()
+        expected_obs_dim = None
+        obs_rms = getattr(agent.training_env, "obs_rms", None)
+        obs_mean = getattr(obs_rms, "mean", None) if obs_rms is not None else None
+        if obs_mean is not None and getattr(obs_mean, "shape", None):
+            expected_obs_dim = int(obs_mean.shape[-1])
+        if expected_obs_dim is not None and int(raw_obs.shape[-1]) != expected_obs_dim:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    f"Dimensi observasi tidak cocok untuk run {req.run_id} checkpoint {req.checkpoint}: "
+                    f"model dilatih dengan obs {expected_obs_dim}, sesi aktif menghasilkan obs {int(raw_obs.shape[-1])}. "
+                    "Config aktif berbeda dari config saat run dilatih — jalankan dari config yang sama "
+                    "dengan snapshot run tersebut, atau latih ulang model."
+                ),
+            )
         norm_obs = agent.training_env.normalize_obs(raw_obs[None, :])[0]
         masks = env.action_masks() if agent.use_action_masking else None
         action_arr, _ = agent.predict(
