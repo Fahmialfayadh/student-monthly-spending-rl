@@ -44,6 +44,7 @@ export function initSimulationPage(root) {
   let lastConfigRef = null;
   let lastNodeId = null;
   let debugHeuristic = false;
+  let playSpeedFactor = 1;
   let compatibleRunsCount = 0;
   let episodeDone = false;
   const selectedActions = {};
@@ -55,6 +56,20 @@ export function initSimulationPage(root) {
     stress: '<svg class="meter-icon" width="15" height="15" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 10h2.8l1.7-4.5 3 8 2-4.5h4.5"/></svg>',
     craving: '<svg class="meter-icon" width="15" height="15" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7h8.5v4a3.5 3.5 0 0 1-3.5 3.5h-1.5A3.5 3.5 0 0 1 3.5 11z"/><path d="M12 8h1.3a1.9 1.9 0 0 1 0 3.8H12"/><path d="M6.2 2.4c0 .9.7 1 .7 1.9M9.6 2.4c0 .9.7 1 .7 1.9"/></svg>',
   };
+
+  const SLOT_LABELS = {
+    pagi_awal: 'Pagi Hari',
+    sesi_1: 'Sesi 1',
+    sesi_2: 'Sesi 2',
+    sesi_3: 'Sesi 3',
+    malam: 'Malam',
+  };
+
+  function humanSlotName(name) {
+    if (!name) return '-';
+    if (SLOT_LABELS[name]) return SLOT_LABELS[name];
+    return String(name).replaceAll('_', ' ').replace(/\b\p{L}/gu, (c) => c.toUpperCase());
+  }
 
   function formatStepEventTags(ev = {}) {
     const tags = [];
@@ -211,8 +226,8 @@ export function initSimulationPage(root) {
     const termReason = sess.info?.step_events?.termination_reason || '';
 
     subtitle.textContent = done
-      ? `Episode selesai di step ${gs.current_step ?? 0} (${termReason || (sess.truncated ? 'truncated' : 'terminated')})`
-      : `Step ${gs.current_step ?? 0}/${gs.total_steps ?? 150} · Lokasi: ${gs.current_node_label || gs.current_node_id || '-'}`;
+      ? `Episode selesai (${termReason || (sess.truncated ? 'truncated' : 'terminated')})`
+      : `Lokasi: ${gs.current_node_label || gs.current_node_id || '-'}`;
 
     episodeDone = done;
     stepBtn.disabled = done;
@@ -221,7 +236,7 @@ export function initSimulationPage(root) {
     contextStrip.innerHTML = `
       <div class="stat-pill">
         <div class="stat-pill-label">Hari &amp; Slot</div>
-        <div class="stat-pill-value">Hari ${gs.current_day ?? 1} · ${escapeHtml(gs.time_slot_name || '-')}</div>
+        <div class="stat-pill-value">Hari ${gs.current_day ?? 1} · ${escapeHtml(humanSlotName(gs.time_slot_name))}${gs.time_slot_hours ? ` (${escapeHtml(gs.time_slot_hours)})` : ''}</div>
       </div>
       <div class="stat-pill">
         <div class="stat-pill-label">Cuaca</div>
@@ -307,6 +322,9 @@ export function initSimulationPage(root) {
         selectedActions[h] = 0;
       }
     });
+    const focusedCardBeforeRender = document.activeElement?.classList?.contains('action-card')
+      ? { head: document.activeElement.dataset.actionHead, index: document.activeElement.dataset.actionIndex }
+      : null;
     actionFormEl.innerHTML = headMeta.map(([h, label]) => {
       const labels = sess.action_labels?.[h] || [];
       const masks = sess.action_masks?.[h] || [];
@@ -335,12 +353,17 @@ export function initSimulationPage(root) {
         if (h === 'activity' || h === 'meal_mode') updateContextualActionVisibility(sess);
       });
     });
+    if (focusedCardBeforeRender) {
+      actionFormEl.querySelector(
+        `.action-card[data-action-head="${focusedCardBeforeRender.head}"][data-action-index="${focusedCardBeforeRender.index}"]:not(:disabled)`,
+      )?.focus({ preventScroll: true });
+    }
     updateContextualActionVisibility(sess);
 
     const totalSteps = Number(gs.total_steps ?? 150) || 150;
     const currentStep = Number(gs.current_step ?? 0) || 0;
     const stepPct = Math.round(Math.min(100, Math.max(0, (currentStep / totalSteps) * 100)));
-    if (hudText) hudText.textContent = `Hari ${gs.current_day ?? 1}/30 · Step ${currentStep}/${totalSteps}`;
+    if (hudText) hudText.textContent = `Hari ${gs.current_day ?? 1}/30 · ${humanSlotName(gs.time_slot_name)}${gs.time_slot_hours ? ` ${gs.time_slot_hours}` : ''} · Step ${currentStep}/${totalSteps}`;
     if (progressFill) progressFill.style.width = `${stepPct}%`;
     if (progressBar) progressBar.setAttribute('aria-valuenow', String(stepPct));
     const cumulativeReward = appState.simLogs.reduce((sum, row) => sum + Number(row.reward || 0), 0);
@@ -388,7 +411,7 @@ export function initSimulationPage(root) {
       interactive: false,
       agentNodeId: gs.current_node_id,
       agentRouteNodeIds,
-      agentAnimateMs: agentRouteNodeIds.length >= 2 ? 260 : 0,
+      agentAnimateMs: agentRouteNodeIds.length >= 2 ? Math.min(260, Math.round(260 / playSpeedFactor)) : 0,
       highlightedEdgeIds: lastEdges,
     });
     lastNodeId = gs.current_node_id || lastNodeId;
@@ -418,7 +441,7 @@ export function initSimulationPage(root) {
     const actSpec = (appState.worldConfig?.activities || []).find((a) => a.id === ev.executed_activity);
     appState.simLogs.push({
       step: gs.current_step ?? 0,
-      time: `H${gs.current_day ?? 1} ${gs.time_slot_name || ''}`,
+      time: `Hari ${gs.current_day ?? 1} · ${humanSlotName(gs.time_slot_name)}`,
       location: gs.current_node_label || gs.current_node_id || '-',
       activity: actSpec?.label || ev.executed_activity || '-',
       route: ev.executed_route || 'stay',
@@ -483,8 +506,19 @@ export function initSimulationPage(root) {
         stopPlay();
         showToast(`Play dihentikan: ${err.message}`, 4500);
       }
-    }, 260);
+    }, Math.round(260 / playSpeedFactor));
   }
+
+  root.querySelectorAll('.sim-speed-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      playSpeedFactor = Number(btn.dataset.speedFactor) || 1;
+      root.querySelectorAll('.sim-speed-btn').forEach((other) => {
+        const isActive = other === btn;
+        other.classList.toggle('is-active', isActive);
+        other.setAttribute('aria-pressed', String(isActive));
+      });
+    });
+  });
 
   runSel.addEventListener('change', updatePolicyBadge);
   ckptSel.addEventListener('change', updatePolicyBadge);

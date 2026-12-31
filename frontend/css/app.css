@@ -797,6 +797,49 @@ body {
   font-weight: 700;
 }
 
+.sim-speed-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: center;
+  padding: 4px;
+  border: 1px solid var(--border-medium);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+
+.sim-speed-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  padding: 0 4px;
+}
+
+.sim-speed-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-secondary);
+  min-height: 44px;
+  min-width: 44px;
+  padding: 6px 9px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sim-speed-btn:hover {
+  background: var(--bg-hover);
+  color: var(--ink-primary);
+}
+
+.sim-speed-btn.is-active {
+  background: var(--fill-primary);
+  color: var(--ink-on-fill);
+}
+
 .sim-takeover-btn {
   border: 2px solid var(--graph-agent);
   color: var(--ink-primary);

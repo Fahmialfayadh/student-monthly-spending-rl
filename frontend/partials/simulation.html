@@ -76,6 +76,13 @@
             <div class="sim-dock-row">
               <button id="btn-sim-play" class="btn btn-primary sim-cta-play" type="button">▶ Jalankan Model</button>
               <button id="btn-sim-autostep" class="btn sim-dock-btn" type="button">Auto Step</button>
+              <div class="sim-speed-group" role="group" aria-label="Kecepatan Play">
+                <span class="sim-speed-label">Kecepatan</span>
+                <button type="button" class="sim-speed-btn" data-speed-factor="0.5" aria-pressed="false">0,5×</button>
+                <button type="button" class="sim-speed-btn is-active" data-speed-factor="1" aria-pressed="true">1×</button>
+                <button type="button" class="sim-speed-btn" data-speed-factor="2" aria-pressed="false">2×</button>
+                <button type="button" class="sim-speed-btn" data-speed-factor="4" aria-pressed="false">4×</button>
+              </div>
               <button id="btn-sim-takeover" class="btn sim-dock-btn sim-takeover-btn" type="button" aria-expanded="false" aria-controls="sim-manual-deck">🎮 Ambil Kendali</button>
             </div>
 
